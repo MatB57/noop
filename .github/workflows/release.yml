@@ -2,6 +2,12 @@ name: Release artifacts
 
 on:
   workflow_dispatch:
+    inputs:
+      include_apple:
+        description: Build Apple artifacts for this release
+        required: false
+        type: boolean
+        default: false
   push:
     tags:
       - "v*"
@@ -18,6 +24,7 @@ concurrency:
 jobs:
   apple:
     name: Build Apple artifacts
+    if: ${{ github.event_name == 'push' || inputs.include_apple }}
     runs-on: macos-15
     steps:
       - name: Checkout
@@ -206,6 +213,7 @@ jobs:
     needs:
       - apple
       - android
+    if: ${{ always() && needs.android.result == 'success' && (needs.apple.result == 'success' || needs.apple.result == 'skipped') }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
