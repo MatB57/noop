@@ -41,13 +41,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoGraph
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.Alignment
@@ -75,6 +79,26 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
+
+/** Close action supplied by the navigation host while a pushed child screen is visible. */
+internal val LocalChildScreenClose = staticCompositionLocalOf<(() -> Unit)?> { null }
+
+/** Scope a pushed child route so shared screen headers can expose the same close/back action. */
+@Composable
+internal fun ChildScreenRoute(onClose: () -> Unit, content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalChildScreenClose provides onClose, content = content)
+}
+
+@Composable
+private fun resolvedScreenLeading(leading: (@Composable () -> Unit)?): (@Composable () -> Unit)? {
+    if (leading != null) return leading
+    val close = LocalChildScreenClose.current ?: return null
+    return {
+        IconButton(onClick = close) {
+            Icon(Icons.Filled.Close, contentDescription = tr("Close"), tint = Palette.textPrimary)
+        }
+    }
+}
 
 // MARK: - Locked component system (ported from StrandDesign/Components.swift + StrandCard.swift)
 //
@@ -1148,6 +1172,7 @@ fun ScreenScaffold(
     topBackground: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val headerLeading = resolvedScreenLeading(leading)
     // The scrolling content column. Its OUTER modifier differs by path: with no topBackground it is the
     // original root Column (the caller's `modifier` + an opaque-canvas background — byte-for-byte the old
     // layout); with a topBackground the canvas + scene paint in the wrapping Box's background (below) and
@@ -1174,10 +1199,10 @@ fun ScreenScaffold(
             // When BOTH title and subtitle are null the large-title header block is omitted entirely, so a
             // screen can supply its own custom header in `content` (iOS Today's compact top bar) — mirroring
             // the iOS ScreenScaffold which only renders the header `if title != nil || subtitle != nil`.
-            if (title != null || subtitle != null) {
+            if (title != null || subtitle != null || headerLeading != null || trailing != null) {
                 Row(verticalAlignment = Alignment.Top) {
-                    if (leading != null) {
-                        leading()
+                    if (headerLeading != null) {
+                        headerLeading()
                         Spacer(Modifier.width(12.dp))
                     }
                     Column(
@@ -1266,15 +1291,16 @@ fun LazyScreenScaffold(
     topBackground: (@Composable () -> Unit)? = null,
     content: LazyListScope.() -> Unit,
 ) {
+    val headerLeading = resolvedScreenLeading(leading)
     // The header row: optional leading action, the title/subtitle, optional trailing action. Omitted
     // entirely when both title and subtitle are null (a screen supplying its own custom header). Matches
     // ScreenScaffold's header block so the eager + lazy scaffolds read identically.
     val header: (@Composable () -> Unit)? =
-        if (title != null || subtitle != null || leading != null || trailing != null) {
+        if (title != null || subtitle != null || headerLeading != null || trailing != null) {
             {
                 Row(verticalAlignment = Alignment.Top) {
-                    if (leading != null) {
-                        leading()
+                    if (headerLeading != null) {
+                        headerLeading()
                         Spacer(Modifier.width(12.dp))
                     }
                     Column(
