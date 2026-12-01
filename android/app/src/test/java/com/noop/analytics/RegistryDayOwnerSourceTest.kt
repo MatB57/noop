@@ -60,6 +60,7 @@ class RegistryDayOwnerSourceTest {
         override suspend fun deleteBatteryFor(deviceId: String) {}
         override suspend fun deleteDailyMetricsFor(deviceId: String) {}
         override suspend fun deleteSleepSessionsFor(deviceId: String) {}
+        override suspend fun deleteDismissedSleepFor(deviceId: String) {}
         override suspend fun deleteJournalFor(deviceId: String) {}
         override suspend fun deleteWorkoutsFor(deviceId: String) {}
         override suspend fun deleteAppleDailyFor(deviceId: String) {}
