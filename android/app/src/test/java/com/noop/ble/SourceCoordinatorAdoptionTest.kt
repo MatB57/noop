@@ -69,6 +69,7 @@ class SourceCoordinatorAdoptionTest {
         override suspend fun deleteRespFor(deviceId: String) {}
         override suspend fun deleteGravityFor(deviceId: String) {}
         override suspend fun deleteStepsFor(deviceId: String) {}
+        override suspend fun deleteSleepStateSamplesFor(deviceId: String) {}
         override suspend fun deletePpgHrFor(deviceId: String) {}
         override suspend fun deleteEventsFor(deviceId: String) {}
         override suspend fun deleteBatteryFor(deviceId: String) {}
@@ -79,6 +80,9 @@ class SourceCoordinatorAdoptionTest {
         override suspend fun deleteWorkoutsFor(deviceId: String) {}
         override suspend fun deleteAppleDailyFor(deviceId: String) {}
         override suspend fun deleteMetricSeriesFor(deviceId: String) {}
+        override suspend fun deleteLabMarkersFor(deviceId: String) {}
+        override suspend fun deleteDismissedWorkoutsFor(deviceId: String) {}
+        override suspend fun deleteLiveSessionsFor(deviceId: String) {}
         override suspend fun deleteDayOwnershipFor(deviceId: String) {
             owners.entries.removeIf { it.value.deviceId == deviceId }
         }
