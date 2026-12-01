@@ -31,6 +31,7 @@ import com.noop.ble.LiveState
 import com.noop.ble.PuffinExperiment
 import com.noop.ble.RawHistoryArchive
 import com.noop.ble.WhoopConnectionService
+import com.noop.ble.WhoopBleClient
 import com.noop.ble.WhoopModel
 import androidx.health.connect.client.HealthConnectClient
 import com.noop.data.DailyMetric

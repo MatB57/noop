@@ -311,15 +311,15 @@ object DataBackup {
             (classified is ImportResult.Failed && classified.restartRequired)
         ) {
             val appContext = context.applicationContext
-            val failedAfterClose = classified is ImportResult.Failed
-            val restartMessage = if (failedAfterClose) {
-                "Restore failed: ${classified.message}. Reloading NOOP to recover."
+            val failureMessage = (classified as? ImportResult.Failed)?.message
+            val restartMessage = if (failureMessage != null) {
+                "Restore failed: $failureMessage. Reloading NOOP to recover."
             } else "Backup restored. Reloading NOOP..."
             Handler(Looper.getMainLooper()).post {
                 Toast.makeText(
                     appContext,
                     restartMessage,
-                    if (failedAfterClose) Toast.LENGTH_LONG else Toast.LENGTH_SHORT,
+                    if (failureMessage != null) Toast.LENGTH_LONG else Toast.LENGTH_SHORT,
                 ).show()
                 com.noop.ui.AppRestart.relaunch(appContext, delayMs = if (failedAfterClose) 3_600L else 1_800L)
             }
