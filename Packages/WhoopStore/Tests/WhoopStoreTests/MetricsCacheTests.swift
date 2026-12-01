@@ -1,5 +1,6 @@
 import XCTest
 import GRDB
+import WhoopProtocol
 @testable import WhoopStore
 
 final class MetricsCacheTests: XCTestCase {
@@ -411,7 +412,7 @@ final class MetricsCacheTests: XCTestCase {
                        "v20-journal-numeric", "v21-sleep-state-sample", "v22-live-session"]
         do {
             let db = try DatabaseQueue(path: path)
-            try db.write { connection in
+            try await db.write { connection in
             try connection.execute(sql: "CREATE TABLE grdb_migrations (identifier TEXT NOT NULL PRIMARY KEY)")
             for identifier in applied {
                 try connection.execute(sql: "INSERT INTO grdb_migrations (identifier) VALUES (?)",
@@ -427,7 +428,7 @@ final class MetricsCacheTests: XCTestCase {
             try WhoopStore.makeMigrator().migrate(db)
         }
         let reopened = try DatabaseQueue(path: path)
-        try reopened.read { connection in
+        try await reopened.read { connection in
             let columns = try connection.columns(in: "dailyMetric").map(\.name)
             XCTAssertTrue(columns.contains("bleRestingHr"))
             XCTAssertTrue(columns.contains("bleSpo2Pct"))
