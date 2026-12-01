@@ -23,7 +23,6 @@ class RollbackWalSnapshotTest {
         try {
             SQLiteDatabase.openOrCreateDatabase(dbFile, null).use { db ->
                 db.enableWriteAheadLogging()
-                db.execSQL("PRAGMA wal_autocheckpoint=0")
                 db.execSQL("CREATE TABLE wal_marker (value TEXT NOT NULL)")
                 db.execSQL("INSERT INTO wal_marker(value) VALUES ('committed-in-wal')")
                 assertTrue("The committed write should leave WAL frames", walFile.exists() && walFile.length() > 32L)
