@@ -212,7 +212,7 @@ class DeviceRegistryTest {
 
         reg.deleteDeviceData("apple-health")
 
-        // Apple Health has no IntelligenceEngine-derived sibling, so only its exact owner is deleted.
+        // Delete both imported rows and any IntelligenceEngine-derived rows for this source.
         val expectedTables = setOf(
             "hrSample", "rrInterval", "spo2Sample", "skinTempSample", "respSample", "gravitySample",
             "stepSample", "sleepStateSample", "ppgHrSample", "event", "battery", "dailyMetric", "sleepSession",
@@ -220,10 +220,10 @@ class DeviceRegistryTest {
             "dismissedSleep", "liveSession", "dayOwnership",
         )
         assertEquals(expectedTables, dao.deletedTables.map { it.first }.toSet())
-        assertEquals(expectedTables.size, dao.deletedTables.size)
+        assertEquals(expectedTables.size * 2, dao.deletedTables.size)
         assertFalse(dao.transactionActive)
-        // Every delete was scoped to the requested device, not the seeded my-whoop.
-        assertEquals(setOf("apple-health"), dao.deletedTables.map { it.second }.toSet())
+        // Deletes target the source and its computed sibling, never the seeded my-whoop.
+        assertEquals(setOf("apple-health", "apple-health-noop"), dao.deletedTables.map { it.second }.toSet())
         // I4: the pairedDevice registry row is left intact (apple-health is a source, not a device row).
         assertEquals(1, reg.all().size)
         assertEquals("my-whoop", reg.all().first().id)
