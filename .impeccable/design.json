@@ -1,15 +1,17 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-01T20:25:27+04:00",
+  "generatedAt": "2026-12-02T03:21:38+04:00",
   "title": "Design System: NOOP",
   "extensions": {
     "colorMeta": {
-      "canvas": { "role": "neutral", "displayName": "Graphite canvas", "canonical": "#171B20", "tonalRamp": ["#20262D", "#171B20", "#111519"] },
-      "surface": { "role": "neutral", "displayName": "Charcoal surface", "canonical": "#292D32", "tonalRamp": ["#3A3F45", "#292D32", "#20252A"] },
+      "canvas": { "role": "neutral", "displayName": "Near-black canvas", "canonical": "#111315", "tonalRamp": ["#191C1E", "#111315", "#0B0C0E"] },
+      "surface": { "role": "neutral", "displayName": "Charcoal surface", "canonical": "#202325", "tonalRamp": ["#34383B", "#202325", "#191C1E"] },
       "sleep": { "role": "secondary", "displayName": "Sleep blue-grey", "canonical": "#89A9C0", "tonalRamp": ["#B7CFDE", "#89A9C0", "#445D70"] },
       "recovery": { "role": "primary", "displayName": "Recovery lime", "canonical": "#42E51C", "tonalRamp": ["#8CF976", "#42E51C", "#1B5D0D"] },
       "effort": { "role": "tertiary", "displayName": "Effort blue", "canonical": "#2789E8", "tonalRamp": ["#8CC5FA", "#2789E8", "#124A81"] },
-      "stress": { "role": "secondary", "displayName": "Stress blue", "canonical": "#70A9DF", "tonalRamp": ["#B7D7F4", "#70A9DF", "#355B7F"] }
+      "stress": { "role": "secondary", "displayName": "Stress blue", "canonical": "#70A9DF", "tonalRamp": ["#B7D7F4", "#70A9DF", "#355B7F"] },
+      "brand-accent": { "role": "primary", "displayName": "Warm yellow action", "canonical": "#FFD43B", "tonalRamp": ["#FFE16B", "#FFD43B", "#AC7B0B"] },
+      "text-primary": { "role": "neutral", "displayName": "Primary text", "canonical": "#F7F8F9", "tonalRamp": ["#FFFFFF", "#F7F8F9", "#B8BDC2"] }
     },
     "shadows": [],
     "motion": [],

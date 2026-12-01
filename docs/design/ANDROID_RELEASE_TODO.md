@@ -1,12 +1,12 @@
-# NOOP Android - liste de livraison de la prochaine version
+# NOOP Android - acceptation après livraison v8.2.17
 
-Cette liste décrit le travail nécessaire avant de publier la prochaine version Android. Elle sert de suivi partagé et de contrôle de sortie. La référence fonctionnelle est [`ANDROID_REDESIGN_BOARD.md`](ANDROID_REDESIGN_BOARD.md); la direction approuvée est un fond presque noir, un accent jaune chaud, des anneaux de scores bien visibles et les quatre onglets Android existants : Accueil, Tendances, Sommeil et Plus.
+Cette liste suit les validations encore ouvertes après la publication Android. Elle sert de suivi partagé pour l'installation et l'acceptation sur appareil. La référence fonctionnelle est [`ANDROID_REDESIGN_BOARD.md`](ANDROID_REDESIGN_BOARD.md); la direction approuvée est un fond presque noir, un accent jaune chaud, des anneaux de scores bien visibles et les quatre onglets Android existants : Accueil, Tendances, Sommeil et Plus.
 
 Les écrans doivent rester natifs en Jetpack Compose. Le but est de reprendre la hiérarchie et la lisibilité des références WHOOP tout en gardant le nom NOOP, ses données, ses calculs et ses fonctions. Les anciennes maquettes HTML sont des explorations, pas la définition finale du rendu.
 
 ## État connu
 
-- **Candidat v8.2.17 / versionCode 276 :** PR #17 contient la première passe de la refonte native. Les checks du lot UI ont passé; la relance après mise à jour des versions, la CI de production signée et l'installation sur le téléphone restent en attente.
+- **v8.2.17 / versionCode 276 publiée :** PR #17 est fusionnée dans `main` par `462f2237586aed0feaa2c963cfb1581ba8e0d1c2`. L'APK signée est publiée et marquée latest : [release](https://github.com/MatB57/noop/releases/tag/v8.2.17) · [télécharger l'APK](https://github.com/MatB57/noop/releases/download/v8.2.17/NOOP-v8.2.17.apk).
 
 - [x] La structure principale conserve les quatre onglets Android.
 - [x] L'accueil a été réorganisé autour de la date, du statut des données, des scores et des accès quotidiens.
@@ -19,11 +19,11 @@ Les écrans doivent rester natifs en Jetpack Compose. Le but est de reprendre la
 - [x] La création du snapshot de retour arrière est extraite dans un helper vérifié; le test instrumenté SQLite/WAL passe sur l'émulateur Android API 35.
 - [x] La CI Android et la CI de release lancent maintenant les tests unitaires et instrumentés avant toute publication.
 - [ ] Aucun rendu UI complet n'a été inspecté sur téléphone ou émulateur; la CI valide la base SQLite, pas les écrans Compose.
-- **Release publiée :** [`v8.2.16`](https://github.com/MatB57/noop/releases/tag/v8.2.16) (`versionCode` 275) affiche le fuseau courant du téléphone et les offsets UTC du coucher/réveil dans Sommeil. L'APK signé et sa continuité de certificat ont été vérifiés par GitHub Actions. L'installation et l'affichage avec les données réelles restent à confirmer sur téléphone.
-- **Release précédente :** `v8.2.15` corrige la résolution des séries après réappairage en privilégiant la sangle active, avec l'historique canonique en repli.
+- **Release précédente :** [`v8.2.16`](https://github.com/MatB57/noop/releases/tag/v8.2.16) (`versionCode` 275) affiche le fuseau courant du téléphone et les offsets UTC du coucher/réveil dans Sommeil.
+- **Release v8.2.15 :** corrige la résolution des séries après réappairage en privilégiant la sangle active, avec l'historique canonique en repli.
 - **Correction incluse en v8.2.14 :** l'accueil traduit « Aujourd'hui / Hier » et formate la date selon la langue du téléphone.
 - **Rest vide après réappairage :** la résolution suit la sangle active avec l'historique canonique en repli; le correctif est inclus dans `v8.2.16`, et les tests Android JVM/instrumentés passent dans les checks PR #14. La validation avec les vraies données de la sangle reste à faire.
-- **Dernière vérification CI :** pour `v8.2.16`, `testFullDebugUnitTest`, `connectedFullDebugAndroidTest`, l'APK signé, le `versionCode` et la continuité du certificat passent sur GitHub Actions.
+- **Dernière vérification CI :** pour `v8.2.17`, `testFullDebugUnitTest`, `connectedFullDebugAndroidTest`, les tests de release, l'APK signée, le `versionCode` et la continuité du certificat passent sur GitHub Actions.
 - **Revue visuelle statique finale :** halo FC recalé sur le dernier timestamp, marqueur Stress visible même à zéro, barre de navigation centrée et accessible, état Plus réservé à sa page, scores annoncés par TalkBack, teinte de sommeil harmonisée, statut de connexion neutre et libellés de période traduits. Les corrections compilent; le rendu réel reste à confirmer sur appareil.
 
 ## P0 - Vérifications restantes après publication
@@ -32,8 +32,8 @@ Les écrans doivent rester natifs en Jetpack Compose. Le but est de reprendre la
 
 - [x] Corriger les erreurs Kotlin/Compose rencontrées dans la navigation par catégories de `SettingsScreen.kt`.
 - [x] Relancer la suite complète de tests unitaires après les changements intégrés : 2 397 réussis, 0 échec, 0 ignoré.
-- [x] Construire l'APK debug et compiler les sources des tests Android instrumentés. Le build signé de production et le test sur émulateur API 35 ont été vérifiés par GitHub Actions pour v8.2.16.
-- [x] Construire l'APK de production; le workflow v8.2.16 a vérifié les tests, la version, la progression du versionCode, le certificat et l'asset publié.
+- [x] Construire l'APK debug et compiler les sources des tests Android instrumentés. Le build signé de production et les tests sur émulateur API 35 ont été vérifiés par GitHub Actions pour v8.2.17.
+- [x] Construire et publier l'APK de production v8.2.17; le workflow a vérifié les tests, la version, la progression du `versionCode`, le certificat et l'asset publié.
 - [x] Relire le diff complet pour confirmer qu'aucune modification locale préexistante n'a été perdue et qu'aucun fichier temporaire ou secret n'est embarqué.
 - **Contrôle effectué :** la CI construit l'APK de production et valide sa version, son `versionCode` et son certificat avant publication.
 - **Acceptation :** build de production et tests terminés sans erreur; diff limité aux changements prévus.
@@ -53,7 +53,7 @@ Les écrans doivent rester natifs en Jetpack Compose. Le but est de reprendre la
 ### P0.3 Prouver la sauvegarde et la restauration
 
 - [ ] Confirmer le flux sûr de restauration avec le WAL actif : checkpoint réussi, writers arrêtés ou transaction exclusive, snapshot cohérent, remplacement et reprise après erreur.
-- [x] Exécuter `RollbackWalSnapshotTest` sur l'émulateur Android API 35 dans les checks de la PR #14 et de la release `v8.2.16`; il valide le snapshot d'une vraie base SQLite/WAL.
+- [x] Exécuter `RollbackWalSnapshotTest` sur l'émulateur Android API 35 dans les checks de la PR #17 et de la release `v8.2.17`; il valide le snapshot d'une vraie base SQLite/WAL.
 - [ ] Vérifier qu'une erreur ne supprime ni la base active ni le seul snapshot de retour arrière.
 - [ ] Faire un essai sur une copie de base contenant des écritures récentes encore présentes dans le WAL.
 - [ ] Faire un essai de restauration réussie et un essai interrompu; contrôler ensuite l'ouverture de la base et la présence des données attendues.
@@ -116,13 +116,13 @@ Les écrans doivent rester natifs en Jetpack Compose. Le but est de reprendre la
 ## Publication et installation
 
 - [x] Publier des pull requests dédiées avec un résumé des changements et des vérifications : PR #10 (fix sangle active) et PR #11 (préparation de release) fusionnées.
-- [x] Checks Android passés pour les PR #6, #8, #10, #11, #13, #14 et les releases v8.2.13 à v8.2.16. Les artefacts Apple sont ignorés; la suite instrumentée tourne maintenant sur émulateur dans les gates Android et release.
-- [x] La signature Android de v8.2.16 correspond à celle de la release précédente, vérifiée par GitHub Actions.
-- [x] Incrémenter les versions Android à `8.2.16`/`275` et aligner `MARKETING_VERSION`.
-- [x] Faire correspondre `v8.2.16` à `versionName` et confirmer que le `versionCode` 275 dépasse celui de l'APK `latest`.
-- [x] Publier `v8.2.16` après réussite des tests unitaires et instrumentés, du build et du contrôle de signature.
+- [x] Checks Android passés pour la PR #17 et la release v8.2.17. Les artefacts Apple sont ignorés; la suite instrumentée passe sur émulateur dans les gates Android et release.
+- [x] La signature Android de v8.2.17 correspond à celle de la release précédente, vérifiée par GitHub Actions.
+- [x] Incrémenter les versions Android à `8.2.17`/`276` et aligner `MARKETING_VERSION`.
+- [x] Faire correspondre `v8.2.17` à `versionName` et confirmer que le `versionCode` 276 dépasse celui de l'APK `latest` précédente.
+- [x] Publier `v8.2.17` après réussite des tests unitaires et instrumentés, du build et du contrôle de signature.
 - [ ] Installer la mise à jour via le mécanisme intégré sur un téléphone Android et contrôler le démarrage, la conservation des données, la synchronisation et les quatre onglets.
-- [x] Ajouter un patchnote français clair à la release GitHub `v8.2.16`.
+- [x] Ajouter un patchnote à la release GitHub `v8.2.17`.
 
 ## Ordre de travail et lots sans chevauchement
 
