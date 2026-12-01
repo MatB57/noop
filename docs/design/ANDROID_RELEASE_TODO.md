@@ -1,4 +1,4 @@
-# NOOP Android - acceptation après livraison v8.2.17
+# NOOP Android - acceptation après livraison v8.2.18
 
 Cette liste suit les validations encore ouvertes après la publication Android. Elle sert de suivi partagé pour l'installation et l'acceptation sur appareil. La référence fonctionnelle est [`ANDROID_REDESIGN_BOARD.md`](ANDROID_REDESIGN_BOARD.md); la direction approuvée est un fond presque noir, un accent jaune chaud, des anneaux de scores bien visibles et les quatre onglets Android existants : Accueil, Tendances, Sommeil et Plus.
 
@@ -8,7 +8,7 @@ Les écrans doivent rester natifs en Jetpack Compose. Le but est de reprendre la
 
 - **v8.2.17 / versionCode 276 publiée :** PR #17 est fusionnée dans `main` par `462f2237586aed0feaa2c963cfb1581ba8e0d1c2`. L'APK signée est publiée et marquée latest : [release](https://github.com/MatB57/noop/releases/tag/v8.2.17) · [télécharger l'APK](https://github.com/MatB57/noop/releases/download/v8.2.17/NOOP-v8.2.17.apk).
 
-- **v8.2.18 / versionCode 277 préparée :** PR #19 est fusionnée par `88d7ab84e867e6a488381878f5fcde007fd8c738`. Le build Android, les tests unitaires et l'instrumentation sur émulateur API 35 ont passé dans le run [46771046266](https://github.com/MatB57/noop/actions/runs/46771046266). Publication par GitHub Actions et installation sur téléphone restent à faire.
+- **v8.2.18 / versionCode 277 publiée :** PR #19 est fusionnée par `88d7ab84e867e6a488381878f5fcde007fd8c738`. Le workflow [46772563796](https://github.com/MatB57/noop/actions/runs/46772563796) a passé tests unitaires, instrumentation API 35, build signé, contrôle de version et continuité du certificat. APK : [télécharger v8.2.18](https://github.com/MatB57/noop/releases/download/v8.2.18/NOOP-v8.2.18.apk). L'installation sur téléphone et la validation visuelle restent à faire.
 
 - [x] La structure principale conserve les quatre onglets Android.
 - [x] L'accueil a été réorganisé autour de la date, du statut des données, des scores et des accès quotidiens.

@@ -781,12 +781,13 @@ Source de textes existants à réutiliser : `ScoreState.noteText`-like (`ScoreSt
 - Le workflow de release a réussi : tests unitaires et instrumentation, APK fullRelease signée, version/versionCode, certificat continu et publication GitHub. La release est [`v8.2.17`](https://github.com/MatB57/noop/releases/tag/v8.2.17), avec [APK Android](https://github.com/MatB57/noop/releases/download/v8.2.17/NOOP-v8.2.17.apk).
 - Cela ne prouve pas l'installation via le contrôle intégré, la conservation des données après mise à jour, ni la qualité visuelle sur le téléphone de l'utilisateur. Ces validations restent explicitement ouvertes dans `ANDROID_RELEASE_TODO.md`.
 
-### 9.1.3 Correction de navigation Android v8.2.18
+### 9.1.3 Livraison v8.2.18 vérifiée le 2026-12-02
 
 - PR #19 a été fusionnée dans `main` (squash commit `88d7ab84e867e6a488381878f5fcde007fd8c738`) après succès du build debug, des tests unitaires et des tests instrumentés sur émulateur API 35 (run `46771046266`).
 - Les scaffolds partagés fournissent un bouton Fermer sur les écrans enfants sans action de tête dédiée. Le X utilise `popBackStack()` comme le retour système; les quatre onglets racines et les headers avec un X explicite restent inchangés.
-- La version Android est préparée en `8.2.18` / `versionCode 277`. La release et son test sur téléphone ne sont pas encore effectués.
-- Aucun rendu UI n'a été inspecté sur le téléphone. La découverte T3 ne voit actuellement ni SDK Android local ni appareil connecté; l'installation, les piles de navigation réelles et TalkBack restent à valider.
+- La release workflow `46772563796` a réussi : tests unitaires, instrumentation API 35, build fullRelease, progression du `versionCode`, continuité du certificat et publication. Apple a été ignoré comme prévu.
+- La release [`v8.2.18`](https://github.com/MatB57/noop/releases/tag/v8.2.18) (`versionName 8.2.18`, `versionCode 277`) est publiée et contient [l'APK Android](https://github.com/MatB57/noop/releases/download/v8.2.18/NOOP-v8.2.18.apk).
+- Aucun rendu UI n'a été inspecté sur le téléphone. La découverte T3 ne voit actuellement ni SDK Android local ni appareil connecté; l'installation, la conservation des données, les piles de navigation réelles, la sync et TalkBack restent à valider.
 
 ### 9.2 Composants et interfaces UI (petits fichiers, sous `android/app/src/main/java/com/noop/ui/`)
 
