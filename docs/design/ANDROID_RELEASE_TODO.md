@@ -6,6 +6,8 @@ Les écrans doivent rester natifs en Jetpack Compose. Le but est de reprendre la
 
 ## État connu
 
+- **Candidat v8.2.17 / versionCode 276 :** PR #17 contient la première passe de la refonte native. Les checks du lot UI ont passé; la relance après mise à jour des versions, la CI de production signée et l'installation sur le téléphone restent en attente.
+
 - [x] La structure principale conserve les quatre onglets Android.
 - [x] L'accueil a été réorganisé autour de la date, du statut des données, des scores et des accès quotidiens.
 - [x] Les détails de sommeil apparaissent avant les cartes de synthèse de l'onglet Sommeil.

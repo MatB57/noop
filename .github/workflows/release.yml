@@ -295,7 +295,12 @@ jobs:
         run: |
           set -euo pipefail
           ls -lh dist
-          notes="Recovered NOOP ${TAG} artifacts from this continuity mirror."
+          notes_file="docs/releases/${TAG}.md"
+          if [[ -f "$notes_file" ]]; then
+            notes="$(cat "$notes_file")"
+          else
+            notes="Recovered NOOP ${TAG} artifacts from this continuity mirror."
+          fi
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             is_draft="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft')"
             if [ "$is_draft" != "true" ]; then
