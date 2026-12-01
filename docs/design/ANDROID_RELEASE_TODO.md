@@ -8,6 +8,8 @@ Les écrans doivent rester natifs en Jetpack Compose. Le but est de reprendre la
 
 - **v8.2.17 / versionCode 276 publiée :** PR #17 est fusionnée dans `main` par `462f2237586aed0feaa2c963cfb1581ba8e0d1c2`. L'APK signée est publiée et marquée latest : [release](https://github.com/MatB57/noop/releases/tag/v8.2.17) · [télécharger l'APK](https://github.com/MatB57/noop/releases/download/v8.2.17/NOOP-v8.2.17.apk).
 
+- **v8.2.18 / versionCode 277 préparée :** PR #19 est fusionnée par `88d7ab84e867e6a488381878f5fcde007fd8c738`. Le build Android, les tests unitaires et l'instrumentation sur émulateur API 35 ont passé dans le run [46771046266](https://github.com/MatB57/noop/actions/runs/46771046266). Publication par GitHub Actions et installation sur téléphone restent à faire.
+
 - [x] La structure principale conserve les quatre onglets Android.
 - [x] L'accueil a été réorganisé autour de la date, du statut des données, des scores et des accès quotidiens.
 - [x] Les détails de sommeil apparaissent avant les cartes de synthèse de l'onglet Sommeil.
@@ -19,6 +21,7 @@ Les écrans doivent rester natifs en Jetpack Compose. Le but est de reprendre la
 - [x] La création du snapshot de retour arrière est extraite dans un helper vérifié; le test instrumenté SQLite/WAL passe sur l'émulateur Android API 35.
 - [x] La CI Android et la CI de release lancent maintenant les tests unitaires et instrumentés avant toute publication.
 - [ ] Aucun rendu UI complet n'a été inspecté sur téléphone ou émulateur; la CI valide la base SQLite, pas les écrans Compose.
+- [ ] Le téléphone n'est pas visible dans le panneau T3 Devices et aucun SDK Android n'est installé sur ce poste; la revue des écrans, des gestes de retour et de TalkBack attend un appareil.
 - **Release précédente :** [`v8.2.16`](https://github.com/MatB57/noop/releases/tag/v8.2.16) (`versionCode` 275) affiche le fuseau courant du téléphone et les offsets UTC du coucher/réveil dans Sommeil.
 - **Release v8.2.15 :** corrige la résolution des séries après réappairage en privilégiant la sangle active, avec l'historique canonique en repli.
 - **Correction incluse en v8.2.14 :** l'accueil traduit « Aujourd'hui / Hier » et formate la date selon la langue du téléphone.
