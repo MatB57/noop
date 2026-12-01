@@ -350,10 +350,12 @@ fun AppRoot(viewModel: AppViewModel = viewModel()) {
                     )
                 }
                 composable(Destination.Live.route) {
-                    LiveScreen(
-                        viewModel = viewModel,
-                        onManageDevices = { nav.navigateChild(Destination.Devices.route) },
-                    )
+                    ChildScreenRoute(onClose = { nav.popBackStack() }) {
+                        LiveScreen(
+                            viewModel = viewModel,
+                            onManageDevices = { nav.navigateChild(Destination.Devices.route) },
+                        )
+                    }
                 }
                 composable(Destination.Sleep.route) {
                     SleepScreen(
@@ -363,21 +365,23 @@ fun AppRoot(viewModel: AppViewModel = viewModel()) {
                     )
                 }
                 composable(Destination.CoupledView.route) {
-                    CoupledScreen(
-                        vm = viewModel,
-                        // Tapping Sleep in the coupled read opens the full Sleep screen (iOS parity).
-                        onOpenSleep = { nav.navigateTopLevel(Destination.Sleep.route) },
-                    )
+                    ChildScreenRoute(onClose = { nav.popBackStack() }) {
+                        CoupledScreen(
+                            vm = viewModel,
+                            // Tapping Sleep in the coupled read opens the full Sleep screen (iOS parity).
+                            onOpenSleep = { nav.navigateTopLevel(Destination.Sleep.route) },
+                        )
+                    }
                 }
-                composable(Destination.Intervals.route) { IntervalsScreen(viewModel) }
-                composable(Destination.Breathe.route) { BreatheScreen(viewModel) }
-                composable(Destination.Coach.route) { CoachScreen(coachViewModel) }
-                composable(Destination.Explore.route) { TrendsExploreScreen(viewModel) }
-                composable(Destination.Automations.route) { AutomationsScreen(viewModel) }
-                composable(Destination.SmartAlarm.route) { SmartAlarmScreen(viewModel) }
-                composable(Destination.Workouts.route) { WorkoutsScreen(viewModel) }
-                composable(Destination.Support.route) { SupportScreen() }
-                composable(Destination.Intelligence.route) { IntelligenceScreen(viewModel) }
+                composable(Destination.Intervals.route) { ChildScreenRoute(onClose = { nav.popBackStack() }) { IntervalsScreen(viewModel) } }
+                composable(Destination.Breathe.route) { ChildScreenRoute(onClose = { nav.popBackStack() }) { BreatheScreen(viewModel) } }
+                composable(Destination.Coach.route) { ChildScreenRoute(onClose = { nav.popBackStack() }) { CoachScreen(coachViewModel) } }
+                composable(Destination.Explore.route) { ChildScreenRoute(onClose = { nav.popBackStack() }) { TrendsExploreScreen(viewModel) } }
+                composable(Destination.Automations.route) { ChildScreenRoute(onClose = { nav.popBackStack() }) { AutomationsScreen(viewModel) } }
+                composable(Destination.SmartAlarm.route) { ChildScreenRoute(onClose = { nav.popBackStack() }) { SmartAlarmScreen(viewModel) } }
+                composable(Destination.Workouts.route) { ChildScreenRoute(onClose = { nav.popBackStack() }) { WorkoutsScreen(viewModel) } }
+                composable(Destination.Support.route) { ChildScreenRoute(onClose = { nav.popBackStack() }) { SupportScreen() } }
+                composable(Destination.Intelligence.route) { ChildScreenRoute(onClose = { nav.popBackStack() }) { IntelligenceScreen(viewModel) } }
 
                 // --- Placeholder routes (later waves fill these in) ---
                 composable(Destination.Stress.route) {
@@ -390,8 +394,8 @@ fun AppRoot(viewModel: AppViewModel = viewModel()) {
                 composable(Destination.Trends.route) {
                     TrendsScreen(viewModel, onOpenSleep = { nav.navigateTopLevel(Destination.Sleep.route) })
                 }
-                composable(Destination.Insights.route) { InsightsScreen(viewModel, onOpenInsightsHub = { nav.navigateChild(Destination.InsightsHub.route) }) }
-                composable(Destination.Compare.route) { CompareScreen(viewModel) }
+                composable(Destination.Insights.route) { ChildScreenRoute(onClose = { nav.popBackStack() }) { InsightsScreen(viewModel, onOpenInsightsHub = { nav.navigateChild(Destination.InsightsHub.route) }) } }
+                composable(Destination.Compare.route) { ChildScreenRoute(onClose = { nav.popBackStack() }) { CompareScreen(viewModel) } }
                 composable(Destination.Health.route) {
                     HealthScreen(
                         vm = viewModel,
@@ -401,12 +405,14 @@ fun AppRoot(viewModel: AppViewModel = viewModel()) {
                         onClose = { nav.popBackStack() },
                     )
                 }
-                composable(Destination.Hydration.route) { HydrationScreen(viewModel) }
+                composable(Destination.Hydration.route) { ChildScreenRoute(onClose = { nav.popBackStack() }) { HydrationScreen(viewModel) } }
                 composable(Destination.VitalSigns.route) {
-                    VitalSignsScreen(
-                        vm = viewModel,
-                        onVitalClick = { nav.navigate("vital_detail/$it") },
-                    )
+                    ChildScreenRoute(onClose = { nav.popBackStack() }) {
+                        VitalSignsScreen(
+                            vm = viewModel,
+                            onVitalClick = { nav.navigateChild("vital_detail/$it") },
+                        )
+                    }
                 }
                 composable(Destination.VitalSignsDetail.route) { backStackEntry ->
                     VitalDetailScreen(
@@ -416,27 +422,31 @@ fun AppRoot(viewModel: AppViewModel = viewModel()) {
                     )
                 }
                 // --- v5 pillar screens (Wave 3 wiring) ---
-                composable(Destination.InsightsHub.route) { InsightsHubScreen(viewModel) }
-                composable(Destination.LabBook.route) { LabBookScreen(viewModel) }
+                composable(Destination.InsightsHub.route) { ChildScreenRoute(onClose = { nav.popBackStack() }) { InsightsHubScreen(viewModel) } }
+                composable(Destination.LabBook.route) { ChildScreenRoute(onClose = { nav.popBackStack() }) { LabBookScreen(viewModel) } }
                 composable(Destination.Rhythm.route) {
                     // EXPERIMENTAL: self-gates on its own consent clickwrap (default OFF). The night
                     // summary + per-window Poincaré results land with the rhythm capture pipeline; until
                     // then it renders its honest "no clear reading yet" empty state behind the gate.
-                    RhythmScreen(night = null, windows = emptyList())
+                    ChildScreenRoute(onClose = { nav.popBackStack() }) { RhythmScreen(night = null, windows = emptyList()) }
                 }
-                composable(Destination.FusedRecord.route) { FusedRecordRoute(viewModel) }
-                composable(Destination.AppleHealth.route) { AppleHealthScreen(viewModel) }
+                composable(Destination.FusedRecord.route) { ChildScreenRoute(onClose = { nav.popBackStack() }) { FusedRecordRoute(viewModel) } }
+                composable(Destination.AppleHealth.route) { ChildScreenRoute(onClose = { nav.popBackStack() }) { AppleHealthScreen(viewModel) } }
                 composable(Destination.Devices.route) {
-                    DevicesScreen(
-                        viewModel,
-                        onUseFileImport = { nav.navigateChild(Destination.DataSources.route) },
-                    )
+                    ChildScreenRoute(onClose = { nav.popBackStack() }) {
+                        DevicesScreen(
+                            viewModel,
+                            onUseFileImport = { nav.navigateChild(Destination.DataSources.route) },
+                        )
+                    }
                 }
                 composable(Destination.DataSources.route) {
-                    DataSourcesScreen(viewModel, onOpenBackupSync = { nav.navigateChild(Destination.BackupSync.route) })
+                    ChildScreenRoute(onClose = { nav.popBackStack() }) {
+                        DataSourcesScreen(viewModel, onOpenBackupSync = { nav.navigateChild(Destination.BackupSync.route) })
+                    }
                 }
                 composable(Destination.BackupSync.route) { BackupSyncScreen(onClose = { nav.popBackStack() }) }
-                composable(Destination.Notifications.route) { NotificationsSettingsScreen(viewModel) }
+                composable(Destination.Notifications.route) { ChildScreenRoute(onClose = { nav.popBackStack() }) { NotificationsSettingsScreen(viewModel) } }
                 composable(Destination.Settings.route) {
                     SettingsScreen(
                         viewModel,
@@ -448,7 +458,7 @@ fun AppRoot(viewModel: AppViewModel = viewModel()) {
                         onClose = { nav.popBackStack() },
                     )
                 }
-                composable(Destination.TestCentre.route) { TestCentreScreen(viewModel) }
+                composable(Destination.TestCentre.route) { ChildScreenRoute(onClose = { nav.popBackStack() }) { TestCentreScreen(viewModel) } }
                 // The "More" page — the iOS More tab's twin: a navigated ScreenScaffold page hosting the
                 // full grouped destination list (was a pull-up sheet). A row navigates top-level.
                 composable(Destination.More.route) {
