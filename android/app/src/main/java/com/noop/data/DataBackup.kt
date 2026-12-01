@@ -321,7 +321,7 @@ object DataBackup {
                     restartMessage,
                     if (failureMessage != null) Toast.LENGTH_LONG else Toast.LENGTH_SHORT,
                 ).show()
-                com.noop.ui.AppRestart.relaunch(appContext, delayMs = if (failedAfterClose) 3_600L else 1_800L)
+                com.noop.ui.AppRestart.relaunch(appContext, delayMs = if (databaseClosed) 3_600L else 1_800L)
             }
         }
         return classified
