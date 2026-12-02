@@ -122,7 +122,7 @@ val DarkTokens = PaletteTokens(
 val LightTokens = PaletteTokens(
     surfaceBase = Color(0xFFEAE3D4), surfaceRaised = Color(0xFFFFFFFF), surfaceOverlay = Color(0xFFFFFFFF),
     surfaceInset = Color(0xFFDFD8C8), hairline = Color(0xFFD8D0BD), hairlineStrong = Color(0xFFC7BCA4),
-    textPrimary = Color(0xFF1A2230), textSecondary = Color(0xFF4C5564), textTertiary = Color(0xFF7C8696),
+    textPrimary = Color(0xFF1A2230), textSecondary = Color(0xFF4C5564), textTertiary = Color(0xFF565F6E),
     glowAmbient = Color(0xFFF0E4C0),
     // Light chrome accent shifts to the deep brand blue (gold reserved for the recovery world + FAB).
     accent = Color(0xFF8B6500), accentHover = Color(0xFF6A4E00), accentMuted = Color(0xFFF4E9C8), focusRing = Color(0xFF8B6500),

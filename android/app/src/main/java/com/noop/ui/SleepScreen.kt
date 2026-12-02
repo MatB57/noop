@@ -1190,9 +1190,11 @@ private fun StageBreakdownRows(s: Stages) {
 private fun StageBreakdownRow(stage: String, minutes: Double, total: Double, color: Color) {
     val fraction = if (total > 0.0) (minutes / total).coerceIn(0.0, 1.0) else 0.0
     val percent = (fraction * 100.0).roundToInt()
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Metrics.space10),
+    // Two-line WHOOP hierarchy: swatch + UPPERCASE name + coloured % + right-aligned duration on top,
+    // then a substantial stage-colour bar (share of night) over a hatched remainder track. No usual-range
+    // marker: this footer is not handed a valid personal range, so none is drawn rather than invented.
+    Column(
+        verticalArrangement = Arrangement.spacedBy(Metrics.space6),
         modifier = Modifier
             .fillMaxWidth()
             .semantics {
@@ -1200,49 +1202,59 @@ private fun StageBreakdownRow(stage: String, minutes: Double, total: Double, col
                     "$stage: ${durationText(minutes)}, $percent ${tr("percent of the night")}"
             },
     ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Metrics.space10),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(12.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(color),
+            )
+            Text(
+                stage.uppercase(Locale.getDefault()),
+                style = NoopType.overline,
+                color = Palette.textPrimary,
+                maxLines = 1,
+            )
+            Text(
+                "$percent%",
+                style = NoopType.captionNumber,
+                color = color,
+                maxLines = 1,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                durationText(minutes),
+                style = NoopType.captionNumber,
+                color = Palette.textPrimary,
+                textAlign = TextAlign.End,
+                maxLines = 1,
+            )
+        }
+        val fillFrac = fraction.toFloat()
         Box(
             modifier = Modifier
-                .size(12.dp)
-                .clip(RoundedCornerShape(3.dp))
-                .background(color),
-        )
-        Text(
-            stage.uppercase(Locale.getDefault()),
-            style = NoopType.overline,
-            color = Palette.textPrimary,
-            maxLines = 1,
-            // widthIn(min=) instead of a hard width(): the French stage names ("Éveillé" for Awake,
-            // "Profond" for Deep) run longer than the English ones this row was sized for, so let the
-            // label grow past the old 56dp floor rather than clip — the LiquidTube next to it (weight(1f))
-            // absorbs the difference.
-            modifier = Modifier.widthIn(min = 56.dp),
-        )
-        Text(
-            "$percent%",
-            style = NoopType.captionNumber,
-            color = color,
-            maxLines = 1,
-            modifier = Modifier.width(38.dp),
-        )
-        // The stage's share-of-night as a liquid TUBE tinted in the stage colour — a genuine single-value
-        // progress bar (minutes / total), so it liquid-ifies cleanly. Posed static (animated = false): a
-        // hero card carries many stage rows, so a per-frame slosh per row isn't worth the cost — the tube
-        // reads as a filled liquid level, matching the pilot's non-hero tubes. Same fraction the % + the
-        // duration carry, so all three agree.
-        LiquidTube(
-            frac = fraction,
-            tint = color,
-            animated = false,
-            height = 8.dp,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            durationText(minutes),
-            style = NoopType.captionNumber,
-            color = Palette.textPrimary,
-            textAlign = TextAlign.End,
-            maxLines = 1,
-            modifier = Modifier.width(60.dp),
+                .fillMaxWidth()
+                .height(14.dp)
+                .clip(RoundedCornerShape(7.dp))
+                .background(Palette.surfaceInset)
+                .drawBehind {
+                    val hatchStep = 6.dp.toPx()
+                    var hatchX = -size.height
+                    while (hatchX < size.width) {
+                        drawLine(
+                            color = Palette.textPrimary.copy(alpha = 0.12f),
+                            start = Offset(hatchX, size.height),
+                            end = Offset(hatchX + size.height, 0f),
+                            strokeWidth = 1.dp.toPx(),
+                        )
+                        hatchX += hatchStep
+                    }
+                    if (fillFrac > 0f) drawRoundRectFill(color, fillFrac)
+                },
         )
     }
 }

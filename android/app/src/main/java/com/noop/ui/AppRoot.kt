@@ -92,9 +92,9 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -184,6 +184,9 @@ private enum class Destination(
     }
 }
 
+/** The Updates inbox opens Trends as a pushed child, separate from the root tab route. */
+private const val ChildTrendsRoute = "trends_child"
+
 /** More-page groups, mirroring the redesign board: all four groups open at first use. */
 // [header] is the STABLE persistence key (stored in SharedPreferences and kept byte-identical to iOS's
 // `more.expandedSections` CSV — see [MoreSectionPrefs]); it must NEVER be localized. [headerRes] is the
@@ -267,7 +270,7 @@ fun AppRoot(viewModel: AppViewModel = viewModel()) {
 
     val backStack by nav.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
-    val current = Destination.forRoute(currentRoute)
+    val current = if (currentRoute == ChildTrendsRoute) Destination.Trends else Destination.forRoute(currentRoute)
     var showQuickActions by remember { mutableStateOf(false) }
     // The Updates inbox sheet (opened by the Today header bell). The store is a process singleton so
     // the Today cards and the import path post to the same inbox this sheet renders.
@@ -393,6 +396,15 @@ fun AppRoot(viewModel: AppViewModel = viewModel()) {
                 }
                 composable(Destination.Trends.route) {
                     TrendsScreen(viewModel, onOpenSleep = { nav.navigateTopLevel(Destination.Sleep.route) })
+                }
+                composable(ChildTrendsRoute) {
+                    ChildScreenRoute(onClose = { nav.popBackStack() }) {
+                        TrendsScreen(
+                            viewModel,
+                            onOpenSleep = { nav.navigateTopLevel(Destination.Sleep.route) },
+                            onClose = { nav.popBackStack() },
+                        )
+                    }
                 }
                 composable(Destination.Insights.route) { ChildScreenRoute(onClose = { nav.popBackStack() }) { InsightsScreen(viewModel, onOpenInsightsHub = { nav.navigateChild(Destination.InsightsHub.route) }) } }
                 composable(Destination.Compare.route) { ChildScreenRoute(onClose = { nav.popBackStack() }) { CompareScreen(viewModel) } }
@@ -556,7 +568,7 @@ fun AppRoot(viewModel: AppViewModel = viewModel()) {
                         // Map the inbox deep-link key to a route (only known keys route). "trends" is
                         // the one real poster's target today; unknown keys just close the sheet.
                         val route = when (key) {
-                            "trends" -> Destination.Trends.route
+                            "trends" -> ChildTrendsRoute
                             else -> null
                         }
                         if (route != null && route != currentRoute) nav.navigateChild(route)
@@ -816,11 +828,13 @@ private fun BarSlot(
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(Metrics.iconSmall))
         Text(
             label,
-            style = NoopType.footnote.copy(
-                fontSize = 10.sp,
+            style = NoopType.caption.copy(
                 fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
             ),
             color = tint,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
         )
         Box(
             Modifier

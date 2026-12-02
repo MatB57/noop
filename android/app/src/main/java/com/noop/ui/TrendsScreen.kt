@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -70,7 +71,7 @@ import kotlin.math.roundToInt
 // bar strip over the same window, with a short note pointing at the macOS calendar view.
 
 @Composable
-fun TrendsScreen(vm: AppViewModel, onOpenSleep: () -> Unit = {}) {
+fun TrendsScreen(vm: AppViewModel, onOpenSleep: () -> Unit = {}, onClose: (() -> Unit)? = null) {
     // Reactive cache (oldest → newest) as the immediate backing.
     val reactiveDays by vm.recentDays.collectAsStateWithLifecycle()
 
@@ -149,6 +150,13 @@ fun TrendsScreen(vm: AppViewModel, onOpenSleep: () -> Unit = {}) {
     LazyScreenScaffold(
         title = tr("Trends"),
         subtitle = tr("The thread of you over time."),
+        leading = onClose?.let { close ->
+            {
+                IconButton(onClick = close) {
+                    Icon(Icons.Filled.Close, contentDescription = tr("Close"), tint = Palette.textPrimary)
+                }
+            }
+        },
         // LIQUID SKY BACKDROP (the pilot pattern — LiquidScreenSky.kt): the time-of-day liquid sky settles
         // into the theme canvas behind the header + top rows, full-bleed via the scaffold's topBackground
         // plumbing. Static (LiquidSkyStatic, inside the helper) — never an animated sky behind a scrolling
