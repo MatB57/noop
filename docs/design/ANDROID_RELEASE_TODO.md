@@ -10,7 +10,7 @@ Les écrans doivent rester natifs en Jetpack Compose. Le but est de reprendre la
 
 Branche de travail : `fix/android-redesign-quality`. Les changements ci-dessous sont présents localement, mais n'ont pas encore passé la CI et ne sont pas dans une APK publiée.
 
-La PR #25 est ouverte en brouillon et inclut aussi les corrections Sant? et Alarmes list?es ci-dessous. Aucun check Android n'est apparu pour son commit; `workflow_dispatch` sur Android CI renvoie HTTP 422 « Actions has been disabled », alors que l'API du dépôt indique les Actions activées et que le workflow est actif. Il faut rétablir le déclenchement GitHub Actions avant de pouvoir valider cette candidate.
+La PR #25 est ouverte en brouillon et inclut aussi les corrections Sant? et Alarmes list?es ci-dessous. Aucun check Android n'est apparu pour son commit; `workflow_dispatch` sur Android CI renvoie HTTP 422 « Actions has been disabled », alors que l'API du dépôt indique les Actions activées et que le workflow est actif. Le dépôt implicite de gh résout ParthJadhav/noop; le dispatch a aussi été tenté explicitement sur MatB57/noop et renvoie la même erreur. Vérifier [les réglages Actions du dépôt](https://github.com/MatB57/noop/settings/actions), puis relancer les checks avant de valider la candidate.
 
 - [x] Effort : anneau et tuile Today utilisent la même valeur résolue; `0` reste distinct d'une absence. Tests JVM ciblés ajoutés.
 - [x] Sommeil : le score du héros suit la nuit sélectionnée; une durée absente reste « — »; les nuits historiques sont nommées correctement; la date de repli ne dépend plus du fuseau; les tuiles utilisent le composite Rest commun et la couleur Rest.
