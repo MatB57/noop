@@ -172,6 +172,7 @@ fun SmartAlarmScreen(vm: AppViewModel) {
         // conflated with the wind-down reminder. Distinct from "Buzz WHOOP 4" above, which arms the strap
         // at the PHONE alarm's time; this card is the strap's standalone schedule.
         item { StrapAlarmCard(vm) }
+        item { WeeklySleepPlanCard(vm) }
 
         // The cross-platform wind-down nudge lives here too.
         item { WindDownCard(vm) }
