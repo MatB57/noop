@@ -192,7 +192,7 @@ fun TrendsScreen(vm: AppViewModel, onOpenSleep: () -> Unit = {}, onClose: (() ->
                 }
                 Text(
                     recovery.caption,
-                    style = NoopType.footnote,
+                    style = NoopType.caption,
                     color = if (recovery.widened) Palette.statusWarning else Palette.textTertiary,
                 )
             }
@@ -540,6 +540,22 @@ internal fun latestSleepSummary(
     return SleepSummary(d.day, perfByDay[d.day], sleep, needByDay[d.day]?.takeIf { it > 0.0 && sleep != null })
 }
 
+/**
+ * Seven consecutive calendar days ending at [anchorDay] (`yyyy-MM-dd`), oldest → newest, each paired with its
+ * Sleep Performance %. A day with no value, a non-finite value or a value outside 0..100 is `null` (never
+ * interpolated or clamped). An unparseable anchor yields an empty list.
+ */
+internal fun weeklySleepPerfSeries(
+    anchorDay: String,
+    perfByDay: Map<String, Double>,
+): List<Pair<String, Double?>> {
+    val anchor = runCatching { LocalDate.parse(anchorDay) }.getOrNull() ?: return emptyList()
+    return (6L downTo 0L).map { back ->
+        val key = anchor.minusDays(back).toString()
+        key to perfByDay[key]?.takeIf { it.isFinite() && it in 0.0..100.0 }
+    }
+}
+
 internal fun formatHm(min: Double): String {
     val t = min.roundToInt().coerceAtLeast(0)
     return "${t / 60}h ${"%02d".format(Locale.US, t % 60)}"
@@ -561,7 +577,8 @@ private fun SleepSummaryCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Overline(tr("Sleep Performance"), color = Palette.textTertiary)
                     Text(
-                        s.perf?.let { "${it.roundToInt()}" } ?: EM_DASH,
+                        s.perf?.takeIf { it.isFinite() && it in 0.0..100.0 }
+                            ?.let { "${it.roundToInt()}%" } ?: EM_DASH,
                         style = NoopType.number(28f, weight = FontWeight.Bold),
                         color = Palette.textPrimary,
                     )
@@ -573,6 +590,62 @@ private fun SleepSummaryCard(
                         style = NoopType.number(22f, weight = FontWeight.SemiBold),
                         color = Palette.textPrimary,
                     )
+                }
+            }
+            val week = remember(s.day, perfByDay) { weeklySleepPerfSeries(s.day, perfByDay) }
+            if (week.any { it.second != null }) {
+                Overline(tr("Sleep Performance · last 7 nights"), color = Palette.textTertiary)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    week.forEachIndexed { i, (day, v) ->
+                        val latest = i == week.lastIndex
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                v?.let { "${it.roundToInt()}%" } ?: EM_DASH,
+                                style = NoopType.captionNumber,
+                                color = if (latest) Palette.textPrimary else Palette.textTertiary,
+                                maxLines = 1,
+                            )
+                            Box(modifier = Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.BottomCenter) {
+                                if (v != null) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height((48.dp * (v / 100.0).toFloat()).coerceAtLeast(2.dp))
+                                            .clip(RoundedCornerShape(4.dp))
+                                            .background(
+                                                if (latest) Palette.restColor else Palette.restColor.copy(alpha = 0.45f),
+                                            ),
+                                    )
+                                } else {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(2.dp)
+                                            .background(Palette.hairline),
+                                    )
+                                }
+                            }
+                            Text(
+                                LocalDate.parse(day).format(DateTimeFormatter.ofPattern("EEE", Locale.getDefault())),
+                                style = NoopType.caption,
+                                color = if (latest) Palette.textPrimary else Palette.textTertiary,
+                                maxLines = 1,
+                            )
+                            Text(
+                                LocalDate.parse(day).format(DateTimeFormatter.ofPattern("d", Locale.getDefault())),
+                                style = NoopType.caption,
+                                color = if (latest) Palette.textPrimary else Palette.textTertiary,
+                                maxLines = 1,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -952,7 +1025,7 @@ private fun RecoveryHistoryCard(days: List<DailyMetric>, range: TrendsRange) {
                 BarChart(
                     values = recovery,
                     modifier = Modifier.height(Metrics.trendStripHeight),
-                    color = Palette.accent,
+                    color = Palette.chargeColor,
                 )
             } else {
                 SparsePlaceholder(height = Metrics.trendStripHeight)

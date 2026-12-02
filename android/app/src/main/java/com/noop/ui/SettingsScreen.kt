@@ -47,6 +47,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.IosShare
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -81,6 +82,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -323,10 +325,10 @@ class ProfileStore(private val prefs: SharedPreferences) {
 private enum class SettingsArea(val title: String, val description: String, val icon: ImageVector) {
     PROFILE("Profile and units", "Your profile and how measurements are shown.", Icons.Outlined.Person),
     APPEARANCE("Appearance", "Theme, chart colors, and app icon.", Icons.Filled.Palette),
-    DEVICE("Strap", "Connection and background sync for your WHOOP strap.", Icons.Filled.Sensors),
-    HEALTH("Health", "Optional wellness features and your Charge baseline.", Icons.Filled.Favorite),
+    DEVICE("Strap", "Reconnect, background sync, and controls for the strap you are using now.", Icons.Filled.Sensors),
+    HEALTH("Health", "Optional on-device wellness features.", Icons.Filled.Favorite),
     DATA("Data and backups", "Import, export, and protect your NOOP history.", Icons.Filled.Storage),
-    ADVANCED("Advanced tools", "Diagnostics, experiments, and developer tools.", Icons.Filled.BugReport),
+    ADVANCED("Advanced tools", "Charge baseline, diagnostics, experiments, and developer tools.", Icons.Filled.BugReport),
     ABOUT("About NOOP", "Version, help, and how NOOP works.", Icons.Filled.Info),
 }
 
@@ -340,11 +342,14 @@ fun SettingsScreen(
     onOpenBackupSync: () -> Unit = {},
     onOpenDevices: () -> Unit = {},
     onOpenAlarms: () -> Unit = {},
+    onOpenNotifications: () -> Unit = {},
+    onOpenDataSources: () -> Unit = {},
     onClose: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var selectedArea by remember { mutableStateOf<SettingsArea?>(null) }
+    // Saveable so the open category survives rotation and process recreation; Back still returns to the hub.
+    var selectedArea by rememberSaveable { mutableStateOf<SettingsArea?>(null) }
     BackHandler(enabled = selectedArea != null) { selectedArea = null }
     val live by vm.live.collectAsStateWithLifecycle()
 
@@ -562,6 +567,7 @@ fun SettingsScreen(
             SettingsHome(
                 onOpenDevices = onOpenDevices,
                 onOpenAlarms = onOpenAlarms,
+                onOpenNotifications = onOpenNotifications,
                 onSelect = { area ->
                     selectedArea = area
                     if (area == SettingsArea.ADVANCED && !advancedOpen) {
@@ -1888,9 +1894,6 @@ fun SettingsScreen(
             )
         }
 
-        }
-
-        if (selectedArea == SettingsArea.HEALTH) {
         // --- Charge (Recovery) advanced ---
         // A manual reset for the personal Charge baseline. If a bad first week poisons it — worn while
         // sick, or the first few nights read high (a common cold-start artefact) — the baseline anchors
@@ -1969,6 +1972,7 @@ fun SettingsScreen(
             )
         }
 
+
         }
 
         if (selectedArea == SettingsArea.DATA) {
@@ -2003,6 +2007,15 @@ fun SettingsScreen(
                         },
                     )
                 }
+
+                NoopButton(
+                    text = tr("Open data sources"),
+                    leadingIcon = Icons.Filled.Storage,
+                    kind = NoopButtonKind.Secondary,
+                    fullWidth = true,
+                    enabled = !backupBusy,
+                    onClick = onOpenDataSources,
+                )
 
                 if (backupBusy) {
                     Row(
@@ -2624,6 +2637,7 @@ private fun SettingsHome(
     onSelect: (SettingsArea) -> Unit,
     onOpenDevices: () -> Unit,
     onOpenAlarms: () -> Unit,
+    onOpenNotifications: () -> Unit,
 ) {
     NoopCard(tint = Palette.accent) {
         Row(
@@ -2648,7 +2662,7 @@ private fun SettingsHome(
         Column(modifier = Modifier.fillMaxWidth()) {
             SettingsShortcutRow(
                 title = tr("Devices"),
-                subtitle = tr("Connection and background sync for your WHOOP strap."),
+                subtitle = tr("Pair, switch, and manage your bands."),
                 icon = Icons.Filled.Sensors,
                 onClick = onOpenDevices,
             )
@@ -2658,6 +2672,13 @@ private fun SettingsHome(
                 subtitle = tr("Your wake window, the strap wake-alarm, and the evening wind-down reminder, in one place."),
                 icon = Icons.Filled.Alarm,
                 onClick = onOpenAlarms,
+            )
+            RowDivider()
+            SettingsShortcutRow(
+                title = tr("Notifications"),
+                subtitle = tr("Choose which updates and reminders NOOP can send."),
+                icon = Icons.Filled.Notifications,
+                onClick = onOpenNotifications,
             )
             RowDivider()
             SettingsArea.entries.filter { it != SettingsArea.PROFILE }.forEachIndexed { index, area ->

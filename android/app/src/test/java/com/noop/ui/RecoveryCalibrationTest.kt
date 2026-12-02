@@ -24,15 +24,14 @@ class RecoveryCalibrationTest {
     }
 
     @Test
-    fun zeroWhenNoNightHasHrvYet() {
-        // Brand-new user (no valid HRV nights yet) → 0, so Charge reads "Calibrating — 0 of N"
-        // rather than a bare "No data" (#335).
+    fun nullWhenNoNightHasValidHrvYet() {
+        // No valid HRV observations means there is no calibration state to display.
         val days = listOf(day("2026-01-01", null), day("2026-01-02", null))
-        assertEquals(0, recoveryCalibrationNights(days, hasRecovery = false))
+        assertNull(recoveryCalibrationNights(days, hasRecovery = false))
     }
 
     @Test
-    fun countsNightsCarryingHrvBelowSeed() {
+    fun partialValidSamplesReportCalibrationProgress() {
         val days = listOf(day("2026-01-01", 55.0), day("2026-01-02", null), day("2026-01-03", 61.0))
         assertEquals(2, recoveryCalibrationNights(days, hasRecovery = false))
     }
@@ -70,5 +69,17 @@ class RecoveryCalibrationTest {
             day("2026-01-03", 999.0),   // above maxVal (250.0) → not a seed night
         )
         assertEquals(1, recoveryCalibrationNights(days, hasRecovery = false))
+    }
+
+    @Test
+    fun nullWhenAllHrvSamplesAreOutOfRange() {
+        val days = listOf(day("2026-01-01", 4.0), day("2026-01-02", 999.0))
+        assertNull(recoveryCalibrationNights(days, hasRecovery = false))
+    }
+
+    @Test
+    fun completedBaselineDoesNotShowCalibrationEvenWithoutTodaysScore() {
+        val days = (1..seed).map { day("2026-01-0$it", 55.0 + it) }
+        assertNull(recoveryCalibrationNights(days, hasRecovery = false))
     }
 }

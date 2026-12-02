@@ -2578,7 +2578,7 @@ private fun HeroScoreVessel(
 /**
  * The plain-English Synthesis card, the Charge-tinted [InsightCard] read-out under the ring hero, with a
  * WHITE headline (the key iOS Design-Reset change, `statusColor: textPrimary`, not the recovery/charge
- * colour), carrying the greeting + the SOLID / CALIBRATING data-confidence pill in its top-right. Mirrors
+ * colour), carrying the greeting + an evidence-backed SOLID / CALIBRATING pill in its top-right. Mirrors
  * the iOS Synthesis InsightCard (which moved here when the big RecoveryRing hero that owned the pill went).
  */
 @Composable
@@ -2601,7 +2601,7 @@ private fun SynthesisHeroCard(
     val readDay = carriedDay ?: day
     val recovery = readDay?.recovery
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-        // The greeting + SOLID/CALIBRATING data-confidence pill ride in their OWN header row ABOVE the
+        // The greeting + any evidence-backed SOLID/CALIBRATING pill ride in their OWN header row ABOVE the
         // card, not as a top-end overlay over it (#527). The old overlay sat over the card's "SYNTHESIS"
         // overline + big status word and, on a narrow phone, collided with them, and squeezing the
         // status into the leftover width force-broke a single word ("Calibrating" → "Calibrati/ng").
@@ -2632,13 +2632,15 @@ private fun SynthesisHeroCard(
             readinessWord(readinessLevel)?.let { word ->
                 ReadinessHeroPill(word = word, level = readinessLevel, onTap = onOpenReadiness)
             }
-            // SOLID only when TODAY's own row carries a settled recovery, a carried prior-day read is
-            // honestly still CALIBRATING for today, matching the iOS pill (keyed on displayDay.recovery).
+            // SOLID requires today's own settled recovery. CALIBRATING requires actual valid HRV seed
+            // nights; otherwise a missing score has another cause and gets no calibration claim.
             val todayRecovery = day?.recovery
-            StatePill(
-                title = if (todayRecovery != null) "SOLID" else "CALIBRATING",
-                tone = if (todayRecovery != null) StrandTone.Accent else StrandTone.Neutral,
-            )
+            val confidencePill = when {
+                todayRecovery != null -> "SOLID" to StrandTone.Accent
+                recoveryCalibration != null -> "CALIBRATING" to StrandTone.Neutral
+                else -> null
+            }
+            confidencePill?.let { (title, tone) -> StatePill(title = title, tone = tone) }
         }
         // S4: the Synthesis card collapses to a one-liner that expands on tap. The headline (the status) is
         // the SAME in both states, only the detail body and chrome fold, never the read (#506).
@@ -3417,7 +3419,9 @@ private fun RecoveryDriversSection(
             Box(modifier = Modifier.weight(1f)) {
                 SectionHeader(tr("What shaped it"), overline = overline, trailing = tr("vs your baseline"))
             }
-            ChargeConfidencePill(tier)
+            // A carried prior-night score can still supply real driver rows, but its SOLID
+            // confidence must not be presented as today's own recovery confidence.
+            if (displayDay?.recovery != null) ChargeConfidencePill(tier)
         }
         NoopCard {
             Column(verticalArrangement = Arrangement.spacedBy(Metrics.space16)) {
@@ -3588,7 +3592,7 @@ private fun ContributorBar(label: String, readout: String, fraction: Double?, co
 /**
  * Recent nights carrying a usable nightly HRV, the signal that seeds the recovery baseline. While
  * recovery is still null and this count is in [1, seed), it is the honest "calibrating N of <seed>"
- * progress shown in place of "No Data"; null once recovery exists or no night has data yet. Pure +
+ * progress shown in place of "No Data"; null once recovery exists or no valid night has data yet. Pure +
  * unit-tested (RecoveryCalibrationTest). Mirrors Baselines.minNightsSeed as the seed gate. (PR #85)
  */
 internal fun recoveryCalibrationNights(
@@ -3601,10 +3605,9 @@ internal fun recoveryCalibrationNights(
     // recovery seed (nValid) for nights whose avgHrv is within the HRV config bounds, so an implausible
     // out-of-range night must NOT be counted here either, else the displayed N could over-state nValid.
     val cfg = Baselines.hrvCfg
-    // Include 0: a brand-new user (no banked nights) reads "Calibrating, 0 of N" on Charge, not a
-    // bare "No data" that looks broken (#335). Caller gates past days to null; >= seed → null.
+    // Calibration starts only after the first valid HRV night. Caller gates past days to null; >= seed → null.
     return days.count { val v = it.avgHrv; v != null && v in cfg.minVal..cfg.maxVal }
-        .takeIf { it in 0 until seed }
+        .takeIf { it in 1 until seed }
 }
 
 /**

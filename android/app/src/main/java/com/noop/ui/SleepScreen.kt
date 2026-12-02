@@ -109,12 +109,12 @@ import kotlin.math.roundToInt
  *   1. HERO — the stage breakdown for the navigated night. ◀/▶ chevrons flank the
  *      header and walk EVERY recorded night (0 = last night), replacing the fixed
  *      3-day selector (#160). A Hypnogram when stage minutes are present (deep / rem /
- *      light / awake reconstructed end-to-end), with a footer of REM / Deep / Light /
- *      Awake each "Xh Ym · NN%".
+ *      light / awake reconstructed end-to-end), with stage rows ordered Awake / Light /
+ *      Deep / REM and a separate night-vs-typical comparison.
  *   2. A uniform grid of fixed StatTiles, each with a sparkline + "vs typical" caption:
  *      Rest, Efficiency, Consistency, Hours vs Needed, Restorative,
  *      Respiratory, Sleep Debt.
- *   3. "Stages vs typical" — Deep / REM / Light horizontal bars showing last-night
+ *   3. "Stages vs typical" — Light / Deep / REM horizontal bars showing last-night
  *      minutes with a marker at the personal typical (mean).
  *   4. A 14-day asleep-hours trend LineChart.
  *
@@ -819,10 +819,8 @@ private fun Hero(
                 trailing = durationText(s.asleep),
                 tint = Palette.restColor,
                 footer = {
-                    // WHOOP-style stage rows in the NOOP pip language: swatch + UPPERCASE stage +
-                    // coloured % + a segmented PipBar of the share-of-night + right-aligned duration.
-                    // Same minutes/percentages the old "label · value" footer carried — no new numbers.
-                    // Mirrors the macOS SleepView.stageBreakdownRows. (PipBar)
+                    // Stage rows show share and duration over a hatched remainder track. They use
+                    // existing stage minutes only; no personal range is inferred here.
                     StageBreakdownRows(s)
                 },
             ) {
@@ -844,10 +842,10 @@ private fun Hero(
                         // group). Honest empty state when no fragment has persisted motion (older rows).
                         MotionStrip(motionEpochs)
                         Row(horizontalArrangement = Arrangement.spacedBy(Metrics.space16)) {
-                            StageLegend(tr("Deep"), Palette.sleepDeep)
-                            StageLegend(tr("Light"), Palette.sleepLight)
-                            StageLegend(tr("REM"), Palette.sleepREM)
                             StageLegend(tr("Awake"), Palette.sleepAwake)
+                            StageLegend(tr("Light"), Palette.sleepLight)
+                            StageLegend(tr("Deep"), Palette.sleepDeep)
+                            StageLegend(tr("REM"), Palette.sleepREM)
                         }
                     }
                 } else {
@@ -1166,25 +1164,21 @@ private fun NapRow(
 }
 
 /**
- * The four WHOOP-style stage rows that replace the old "label · value" footer grid, read like WHOOP's
- * sleep detail: a colour swatch, the UPPERCASE stage name, the share-of-night % in the stage colour, a
- * segmented [PipBar] (the NOOP signature) tinted in the stage colour, and the right-aligned duration.
- * Same data as the prior footer (rem / deep / light / awake over total) — no new numbers. Mirrors the
- * macOS SleepView.stageBreakdownRows. (PipBar)
+ * Stage rows in a stable wake, light, deep, REM order. Each row shows the stage share and duration,
+ * followed by a proportionally filled colour bar over a hatched neutral remainder track.
  */
 @Composable
 private fun StageBreakdownRows(s: Stages) {
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.space12)) {
-        StageBreakdownRow(tr("REM"), s.rem, s.total, Palette.sleepREM)
-        StageBreakdownRow(tr("Deep"), s.deep, s.total, Palette.sleepDeep)
-        StageBreakdownRow(tr("Light"), s.light, s.total, Palette.sleepLight)
         StageBreakdownRow(tr("Awake"), s.awake, s.total, Palette.sleepAwake)
+        StageBreakdownRow(tr("Light"), s.light, s.total, Palette.sleepLight)
+        StageBreakdownRow(tr("Deep"), s.deep, s.total, Palette.sleepDeep)
+        StageBreakdownRow(tr("REM"), s.rem, s.total, Palette.sleepREM)
     }
 }
 
 /**
- * One WHOOP-style stage row. `fraction = minutes / total` sets both the % and the PipBar fill, so the
- * coloured percent and the segmented bar always agree. Mirrors the macOS SleepView.stageBreakdownRow.
+ * One stage row. The percentage and bar both use `minutes / total`, so they stay in agreement.
  */
 @Composable
 private fun StageBreakdownRow(stage: String, minutes: Double, total: Double, color: Color) {
@@ -2152,11 +2146,11 @@ private fun StagesVsTypical(m: SleepModel) {
         SectionHeader(tr("Stages vs typical"), overline = tr("Selected night"), trailing = tr("marker = your mean"))
         NoopCard(tint = Palette.restColor) {
             Column(verticalArrangement = Arrangement.spacedBy(Metrics.space14)) {
+                StageRow(tr("Light"), last = s.light, typical = m.typicalLightMin, color = Palette.sleepLight)
+                Hairline()
                 StageRow(tr("Deep"), last = s.deep, typical = m.typicalDeepMin, color = Palette.sleepDeep)
                 Hairline()
                 StageRow(tr("REM"), last = s.rem, typical = m.typicalRemMin, color = Palette.sleepREM)
-                Hairline()
-                StageRow(tr("Light"), last = s.light, typical = m.typicalLightMin, color = Palette.sleepLight)
             }
         }
     }
@@ -2239,8 +2233,9 @@ private fun StageRow(label: String, last: Double, typical: Double?, color: Color
 }
 
 private fun DrawScope.drawRoundRectFill(color: Color, frac: Float) {
-    val w = (size.width * frac).coerceAtLeast(size.height)
-    val r = size.height / 2f
+    if (frac <= 0f || size.width <= 0f || size.height <= 0f) return
+    val w = (size.width * frac).coerceAtLeast(2.dp.toPx()).coerceAtMost(size.width)
+    val r = minOf(size.height / 2f, w / 2f)
     drawRoundRect(
         color = color,
         size = Size(w, size.height),

@@ -4114,8 +4114,15 @@
   "days with data": "jours avec donn\u00e9es",
   "h without data": "h sans donn\u00e9es",
 "The vessel is the average score of ONE session, not a total for the period.": "Le niveau correspond au score moyen d?UNE s?ance, pas au total de la p?riode.",
-"No session Effort was captured in this window.": "Aucun Effort de s?ance n?a ?t? enregistr? sur cette p?riode.",
-"No heart rate recorded": "Aucune fr?quence cardiaque enregistr?e",
-"No heart rate was recorded for this session by its source.": "La source n?a enregistr? aucune fr?quence cardiaque pour cette s?ance.",
-"Not recorded": "Non enregistr?"
+"No session Effort was captured in this window.": "Aucun Effort de séance n’a été enregistré sur cette période.",
+"No heart rate recorded": "Aucune fréquence cardiaque enregistrée",
+"No heart rate was recorded for this session by its source.": "La source n’a enregistré aucune fréquence cardiaque pour cette séance.",
+"Not recorded": "Non enregistré",
+"Pair, switch, and manage your bands.": "Associer, changer et gérer vos bracelets.",
+"Choose which updates and reminders NOOP can send.": "Choisissez les mises à jour et rappels que NOOP peut envoyer.",
+"Reconnect, background sync, and controls for the strap you are using now.": "Reconnexion, synchronisation en arrière-plan et réglages du bracelet que vous utilisez.",
+"Optional on-device wellness features.": "Fonctions de bien-être facultatives, calculées sur l’appareil.",
+"Charge baseline, diagnostics, experiments, and developer tools.": "Référence de Charge, diagnostics, fonctions expérimentales et outils avancés.",
+"Open data sources": "Ouvrir les sources de données",
+"Sleep Performance · last 7 nights": "Performance du sommeil · 7 dernières nuits"
 }

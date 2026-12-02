@@ -124,7 +124,7 @@ val LightTokens = PaletteTokens(
     surfaceInset = Color(0xFFDFD8C8), hairline = Color(0xFFD8D0BD), hairlineStrong = Color(0xFFC7BCA4),
     textPrimary = Color(0xFF1A2230), textSecondary = Color(0xFF4C5564), textTertiary = Color(0xFF565F6E),
     glowAmbient = Color(0xFFF0E4C0),
-    // Light chrome accent shifts to the deep brand blue (gold reserved for the recovery world + FAB).
+    // Warm gold is darkened for light-surface contrast; dark mode keeps the approved bright yellow accent.
     accent = Color(0xFF8B6500), accentHover = Color(0xFF6A4E00), accentMuted = Color(0xFFF4E9C8), focusRing = Color(0xFF8B6500),
     recovery000 = Color(0xFF8F6212), recovery030 = Color(0xFFA87718), recovery055 = Color(0xFFC28E26),
     recovery078 = Color(0xFFD2A23A), recovery100 = Color(0xFFE0B44C),

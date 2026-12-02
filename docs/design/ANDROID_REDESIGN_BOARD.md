@@ -79,10 +79,10 @@ Fond graphite, grandes valeurs, cartes charbon sans filets bleu marine, anneaux 
 
 | Rôle | Token recommandé | Cible sombre | Usage |
 |---|---|---|---|
-| Fond d'écran | `surfaceBase` | `#171B20` | Canvas principal; légère variation graphite admise. |
-| Surface élevée | `surfaceRaised` | `#292D32` | Carte principale, sans filet décoratif. |
-| Contrôle / rangée | `surfaceInset` | `#3A3F45` | Bouton secondaire, état sélectionné, ligne interactive. |
-| Séparateur | `hairline` / `hairlineStrong` | `#343A40` / `#454B51` | Séparation nécessaire seulement, jamais contour de chaque carte. |
+| Fond d'écran | `surfaceBase` | `#111315` | Canvas principal; légère variation graphite admise. |
+| Surface élevée | `surfaceRaised` | `#202325` | Carte principale, sans filet décoratif. |
+| Contrôle / rangée | `surfaceInset` | `#34383B` | Bouton secondaire, état sélectionné, ligne interactive. |
+| Séparateur | `hairline` / `hairlineStrong` | `#303437` / `#4A4E51` | Séparation nécessaire seulement, jamais contour de chaque carte. |
 | Texte principal | `textPrimary` | `#F7F8F9` | Titres, chiffres. |
 | Texte secondaire | `textSecondary` | `#B8BDC2` | Corps et libellés secondaires. |
 | Texte tertiaire | `textTertiary` | `#9BA1A7` | Axes et provenance non critique. |
@@ -99,7 +99,7 @@ Les valeurs sont estimées visuellement depuis les captures et sont des cibles d
 | Élément | Valeur existante | Usage |
 |---|---|---|
 | Titre d'écran | `NoopType.title1` 28 sp Bold | Titre du jour / écran. |
-| Titre de carte | `NoopType.title2` 22 sp SemiBold, ou `Overline` (`NoopType.overline`, tracking `overlineTracking` 1.4) | `Overline` MAJUSCULES pour les titres de cartes (« SOMMEIL DE CE SOIR »). |
+| Titre de carte | `NoopType.title2` 24 sp SemiBold, ou `Overline` (`NoopType.overline`, tracking `overlineTracking` 1.4) | `Overline` MAJUSCULES pour les titres de cartes (« SOMMEIL DE CE SOIR »). |
 | Corps | `NoopType.body` 15 sp | Descriptions. |
 | Légende | `NoopType.caption` 12 sp / `footnote` 11 sp | Provenance, axes. |
 | Gros chiffres | `NoopType.number(sp, weight)`, `bodyNumber`, `captionNumber` (`tnum`) | Scores, heures. Chiffres tabulaires obligatoires. |
@@ -811,6 +811,9 @@ La PR #25 est en brouillon et inclut aussi les corrections Santé et Alarmes lis
 - Santé retire la pastille de confiance non prouvée et n'attribue plus toutes les données au bracelet.
 - Alarmes : le texte indique une demande d'envoi, jamais un armement confirmé; l'alarme du téléphone reste le secours.
 - Navigation : libellés de barre en 12 sp; le lien Tendances de la boîte d’actualités a une route enfant avec X, tandis que l’onglet racine reste sans X.
+- Les sélections de jour affichées comme « CALIBRATING » exigent maintenant au moins une nuit avec HRV valide; sans preuve de calibration, le badge est absent. La confiance SOLID n’est montrée que pour une récupération propre au jour affiché.
+- Tendances affiche une série Sleep Performance sur sept nuits avec % et jours, sans interpolation des nuits absentes; les barres Charge utilisent la couleur Charge, et les états de fenêtre élargie sont en 12 sp.
+- Les réglages gardent leur catégorie ouverte après recréation, proposent les raccourcis Notifications et Sources de données, et regroupent le recalibrage Charge dans Avancé. Les changements de racine dépilent vers l’onglet choisi au lieu de restaurer son ancien enfant.
 - Sommeil : répartition des stades sur deux lignes, avec barre colorée et reste hachuré; aucun repère d’habitude n’est inventé faute de plage personnelle valide dans ce modèle.
 - Accessibilité clair : `textTertiary` passe de `#7C8696` à `#565F6E`, soit 4,54:1 au minimum sur les surfaces neutres claires.
 - Suite à faire : CI complète, build signé, puis mise à jour du `versionName` et du `versionCode` avant toute publication. L'installation et le rendu Compose restent à contrôler sur téléphone.

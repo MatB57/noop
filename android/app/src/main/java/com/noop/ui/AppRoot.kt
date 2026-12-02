@@ -328,24 +328,24 @@ fun AppRoot(viewModel: AppViewModel = viewModel()) {
                         onOpenSettings = { nav.navigateChild(Destination.Settings.route) },
                         // The opt-in Hydration card (only shown when Hydration tracking is on) pushes its
                         // detail. A normal push so the back-stack returns to Today.
-                        onOpenHydration = { nav.navigate(Destination.Hydration.route) },
+                        onOpenHydration = { nav.navigateChild(Destination.Hydration.route) },
                         // #706/#684: the dashboard cards draw a tappable chevron; wire each to its detail,
                         // matching iOS. Stress + the vitals are pushes; Sleep is a top-level tab switch.
-                        onOpenStress = { nav.navigate(Destination.Stress.route) },
-                        onOpenHealth = { nav.navigate(Destination.Health.route) },
+                        onOpenStress = { nav.navigateChild(Destination.Stress.route) },
+                        onOpenHealth = { nav.navigateChild(Destination.Health.route) },
                         // Every metric/vital card opens its OWN focused detail trend (vital_detail/<key>),
                         // not the shared Health hub (2026-07-03). Mirrors the iOS liquidCard metricDetail.
-                        onOpenMetric = { key -> nav.navigate("vital_detail/$key") },
+                        onOpenMetric = { key -> nav.navigateChild("vital_detail/$key") },
                         onOpenSleep = { nav.navigateTopLevel(Destination.Sleep.route) },
                         onOpenWorkouts = { nav.navigateChild(Destination.Workouts.route) },
                         onOpenSleepPlanner = { nav.navigateChild(Destination.SmartAlarm.route) },
                         // Optional Coupled view card (task #43): a normal push so back returns to Today.
-                        onOpenCoupled = { nav.navigate(Destination.CoupledView.route) },
+                        onOpenCoupled = { nav.navigateChild(Destination.CoupledView.route) },
                         // The "workout in progress" indicator: raise the one-shot the Live screen consumes to
                         // re-open the in-exercise overlay, then route to Live. One tap from Today (iOS parity).
                         onOpenActiveWorkout = {
                             viewModel.openActiveWorkout()
-                            nav.navigate(Destination.Live.route)
+                            nav.navigateChild(Destination.Live.route)
                         },
                         // The liquid header's strap battery ring taps through to Devices (iOS parity: the
                         // battery ring → router.openDevices()).
@@ -411,7 +411,7 @@ fun AppRoot(viewModel: AppViewModel = viewModel()) {
                 composable(Destination.Health.route) {
                     HealthScreen(
                         vm = viewModel,
-                        onVitalClick = { nav.navigate("vital_detail/$it") },
+                        onVitalClick = { nav.navigateChild("vital_detail/$it") },
                         onOpenLabBook = { nav.navigateChild(Destination.LabBook.route) },
                         onOpenFusedRecord = { nav.navigateChild(Destination.FusedRecord.route) },
                         onClose = { nav.popBackStack() },
@@ -463,10 +463,12 @@ fun AppRoot(viewModel: AppViewModel = viewModel()) {
                     SettingsScreen(
                         viewModel,
                         coachViewModel,
-                        onOpenTestCentre = { nav.navigate(Destination.TestCentre.route) },
+                        onOpenTestCentre = { nav.navigateChild(Destination.TestCentre.route) },
                         onOpenBackupSync = { nav.navigateChild(Destination.BackupSync.route) },
                         onOpenDevices = { nav.navigateChild(Destination.Devices.route) },
                         onOpenAlarms = { nav.navigateChild(Destination.SmartAlarm.route) },
+                        onOpenNotifications = { nav.navigateChild(Destination.Notifications.route) },
+                        onOpenDataSources = { nav.navigateChild(Destination.DataSources.route) },
                         onClose = { nav.popBackStack() },
                     )
                 }
@@ -908,8 +910,14 @@ internal fun BrandMark(size: Dp = 22.dp) {
     }
 }
 
-/** Navigate to a top-level destination with single-top + state save/restore. */
+/**
+ * Navigate to a root tab. If its root is already on the active stack, pop children back to it.
+ * If its old stack was saved while switching tabs, discard that child stack before restoring so a
+ * tab tap always opens the root page (for example More, not the old Settings child).
+ */
 private fun NavHostController.navigateTopLevel(route: String) {
+    if (popBackStack(route, inclusive = false)) return
+    clearBackStack(route)
     navigate(route) {
         popUpTo(graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true
