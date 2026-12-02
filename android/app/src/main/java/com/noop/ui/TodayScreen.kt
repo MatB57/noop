@@ -245,6 +245,7 @@ fun TodayScreen(
     val alert by viewModel.healthAlert.collectAsStateWithLifecycle()
     val days by viewModel.recentDays.collectAsStateWithLifecycle()
     val live by viewModel.live.collectAsStateWithLifecycle()
+    val activeDeviceName by viewModel.activeDeviceName.collectAsStateWithLifecycle()
     val latestHrSampleTs by viewModel.latestHrSampleTs.collectAsStateWithLifecycle()
     val latestDetectedSleepEndTs by viewModel.latestDetectedSleepEndTs.collectAsStateWithLifecycle()
     // The in-flight manual workout (single source of truth, survives an app kill via rehydration), so the
@@ -875,11 +876,15 @@ fun TodayScreen(
     // day-level deviceId, so an imported metric on an otherwise-computed day reads honestly. Gated on the
     // ring having a value (a calibrating / empty ring shows no badge). Null → no badge. Mirrors the Swift
     // Today lane (per-ring SourceBadge from provenanceByMetric, gated by ringHasValue).
-    val chargeProvenance = remember(provenanceByMetric, displayMetric) {
-        if (displayMetric?.recovery != null) provenanceByMetric["recovery"]?.let { provenanceDisplayLabel(it) } else null
+    val chargeProvenance = remember(provenanceByMetric, displayMetric, activeDeviceName, viewModel.activeStrapId) {
+        if (displayMetric?.recovery != null) provenanceByMetric["recovery"]?.let { source ->
+            ResolvedProvenance(source, viewModel.activeStrapId, provenanceDisplayLabel(source, deviceId = viewModel.activeStrapId, deviceName = activeDeviceName))
+        } else null
     }
-    val restProvenance = remember(provenanceByMetric, restScoreForDay) {
-        if (restScoreForDay != null) provenanceByMetric["sleep_performance"]?.let { provenanceDisplayLabel(it) } else null
+    val restProvenance = remember(provenanceByMetric, restScoreForDay, activeDeviceName, viewModel.activeStrapId) {
+        if (restScoreForDay != null) provenanceByMetric["sleep_performance"]?.let { source ->
+            ResolvedProvenance(source, viewModel.activeStrapId, provenanceDisplayLabel(source, deviceId = viewModel.activeStrapId, deviceName = activeDeviceName))
+        } else null
     }
 
     // 14-day trailing calendar window ending on the phone's actual local day.
@@ -1886,8 +1891,10 @@ private fun TodayDataFreshnessCard(
     NoopCard(padding = 10.dp) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                StatePill(title = status, tone = statusTone, showsDot = false)
-                Spacer(Modifier.width(10.dp))
+                if (backfilling || lastSyncError != null) {
+                    StatePill(title = status, tone = statusTone, showsDot = false)
+                    Spacer(Modifier.width(10.dp))
+                }
                 Column(
                     modifier = Modifier
                         .weight(1f)
@@ -1941,16 +1948,13 @@ private fun TodayDataFreshnessCard(
                     style = NoopType.caption,
                     color = Palette.statusWarning,
                 )
-            } else {
-                Text(
-                    "${tr("HR data through")} ${latestHrSampleTs?.let(::freshnessTimestamp) ?: tr("No heart-rate history yet")}  ·  " +
-                        "${tr("Latest night")} ${latestSleepEndTs?.let(::freshnessTimestamp) ?: tr("No on-device sleep record yet")}",
-                    style = NoopType.caption,
-                    color = Palette.textSecondary,
-                )
             }
             if (detailsExpanded) {
                 HorizontalDivider(color = Palette.textTertiary.copy(alpha = 0.18f))
+                FreshnessLine(
+                    label = tr("Connection"),
+                    value = status,
+                )
                 FreshnessLine(
                     label = tr("Latest heart sample"),
                     value = latestHrSampleTs?.let(::freshnessTimestamp) ?: tr("No heart-rate history yet"),
@@ -2347,8 +2351,8 @@ private fun ScoreHeroRow(
     lastScoredCharge: LastCharge? = null,
     effortScale: EffortScale,
     liveTodayStrain: Double? = null,
-    chargeProvenance: String? = null,
-    restProvenance: String? = null,
+    chargeProvenance: ResolvedProvenance? = null,
+    restProvenance: ResolvedProvenance? = null,
     onScoreInfo: (ScoreSection) -> Unit,
     onChargeTap: (() -> Unit)? = null,
     onOpenSleep: () -> Unit = {},
@@ -2466,7 +2470,7 @@ private fun ScoreHeroRow(
 private fun HeroRingColumn(
     domain: DomainTheme,
     onInfo: () -> Unit,
-    provenance: String? = null,
+    provenance: ResolvedProvenance? = null,
     // A1: when non-null (Charge), the ring is tappable and opens the breakdown sheet. The chevron cue is
     // overlaid by the caller INSIDE the ring box so it adds no stacked height (#762 self-sizing parity).
     onRingTap: (() -> Unit)? = null,
@@ -2531,9 +2535,11 @@ private fun HeroRingColumn(
         // from the score's appearance or domain.
         if (provenance != null) {
             SourceBadge(
-                provenance,
-                tint = provenanceLabelTint(provenance),
-                modifier = Modifier.semantics { contentDescription = "Source: $provenance" },
+                tr(provenance.label),
+                tint = provenanceLabelTint(provenance.rawSource, provenance.deviceId),
+                modifier = Modifier.semantics {
+                    contentDescription = tr("Source: %@").replace("%@", tr(provenance.label))
+                },
             )
         }
     }
@@ -2600,6 +2606,8 @@ private fun SynthesisHeroCard(
     // as today's. today's own read wins the instant tonight is scored.
     val readDay = carriedDay ?: day
     val recovery = readDay?.recovery
+    // recoveryCalibrationNights is only non-null when today's merged row has no recovery score.
+    val synthesisIsCalibrating = recoveryCalibration != null
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
         // The greeting + any evidence-backed SOLID/CALIBRATING pill ride in their OWN header row ABOVE the
         // card, not as a top-end overlay over it (#527). The old overlay sat over the card's "SYNTHESIS"
@@ -2629,31 +2637,33 @@ private fun SynthesisHeroCard(
                 if (days.isEmpty()) ReadinessEngine.Level.INSUFFICIENT
                 else ReadinessEngine.evaluate(days, today = logicalDayKeyNow()).level
             }
-            readinessWord(readinessLevel)?.let { word ->
-                ReadinessHeroPill(word = word, level = readinessLevel, onTap = onOpenReadiness)
+            if (!synthesisIsCalibrating) {
+                readinessWord(readinessLevel)?.let { word ->
+                    ReadinessHeroPill(word = word, level = readinessLevel, onTap = onOpenReadiness)
+                }
             }
             // SOLID requires today's own settled recovery. CALIBRATING requires actual valid HRV seed
             // nights; otherwise a missing score has another cause and gets no calibration claim.
             val todayRecovery = day?.recovery
             val confidencePill = when {
-                todayRecovery != null -> "SOLID" to StrandTone.Accent
-                recoveryCalibration != null -> "CALIBRATING" to StrandTone.Neutral
+                todayRecovery != null -> tr("SOLID") to StrandTone.Accent
+                synthesisIsCalibrating -> tr("CALIBRATING") to StrandTone.Neutral
                 else -> null
             }
             confidencePill?.let { (title, tone) -> StatePill(title = title, tone = tone) }
         }
         // S4: the Synthesis card collapses to a one-liner that expands on tap. The headline (the status) is
         // the SAME in both states, only the detail body and chrome fold, never the read (#506).
-        val status = if (recoveryCalibration != null) "Calibrating" else synthesisWord(recovery)
-        val detail = if (recoveryCalibration != null) {
-            // Comma (not the old em-dash) to match the Swift canonical synthesis copy VERBATIM
-            // (TodayView "Learning your baseline, N of M nights.") and the no-em-dash standing rule.
-            "Learning your baseline, $recoveryCalibration of ${Baselines.minNightsSeed} nights."
+        val status = if (synthesisIsCalibrating) tr("Calibrating") else synthesisWord(recovery)
+        val detail = if (synthesisIsCalibrating) {
+            tr("Learning your baseline, %lld of %lld nights.")
+                .replaceFirst("%lld", recoveryCalibration.toString())
+                .replaceFirst("%lld", Baselines.minNightsSeed.toString())
         } else if (carriedDay != null) {
             // Carried prior-day read, summarise that day + stamp it so it isn't passed off as today's.
             synthesisDetail(carriedDay) + " ${carriedCaption(carriedDay.day)}."
         } else {
-            synthesisDetail(day)
+            synthesisDetail(readDay)
         }
         if (synthesisExpanded) {
             val expandedInteraction = remember { MutableInteractionSource() }
@@ -4026,31 +4036,43 @@ internal fun provenanceBadgeLabel(owner: com.noop.analytics.FusionSource?): Stri
  * PURE mapper (unit-tested), a RAW resolver source id (as returned by [WhoopRepository.resolvedSeries]'s
  * winning point, e.g. "my-whoop", "my-whoop-noop", "apple-health") onto the spec's provenance labels,
  * given the strap's real [deviceId]. The NOOP-computed strap sibling ("$deviceId-noop") reads "On-device"
- * (scored on THIS device from the raw strap stream); the imported strap source ([deviceId], normally
- * "my-whoop") reads "Whoop"; the Apple-Health source reads "Apple Health". Any other real source (Health
- * Connect, Mi Band, nutrition) keeps its [com.noop.analytics.FusionSource.displayName], still the genuine
- * merge winner, never a blanket claim. Mirrors the Swift `provenanceDisplayLabel` EXACTLY. This is the
- * PER-METRIC mapper the Today rings use; the day-level [dayOwnerSource]/[provenanceBadgeLabel] pair stays
- * for the legacy By-Day vocabulary.
+ * (scored on THIS device from the active sensor); the fixed imported WHOOP source reads "Whoop"; Apple
+ * Health and Health Connect keep their own labels. Other recognized IDs use their FusionSource display
+ * name, with an unknown-source fallback. This is the PER-METRIC mapper used by Today rings; it does not
+ * assert that every FusionSource is eligible for those metrics. The day-level [dayOwnerSource]/
+ * [provenanceBadgeLabel] pair stays for the legacy By-Day vocabulary.
  */
 internal fun provenanceDisplayLabel(
     rawSource: String,
     deviceId: String = WhoopRepository.WHOOP_SOURCE,
+    deviceName: String? = null,
 ): String {
-    if (rawSource == "$deviceId-noop") return "On-device"
-    if (rawSource == deviceId || rawSource == WhoopRepository.WHOOP_SOURCE) return "Whoop"
+    val macAddress = Regex("(?i)(?:[0-9a-f]{2}:){5}[0-9a-f]{2}")
+    val displayDevice = deviceName
+        ?.replace(macAddress, "")
+        ?.trim(' ', '-', '_')
+        ?.takeIf { it.isNotBlank() }
+    if (rawSource.equals(WhoopRepository.WHOOP_SOURCE, ignoreCase = true)) return "Whoop"
+    if (rawSource.equals("$deviceId-noop", ignoreCase = true)) return displayDevice?.let { "$it · NOOP" } ?: "On-device"
+    if (rawSource.equals(deviceId, ignoreCase = true)) {
+        return displayDevice ?: "Whoop"
+    }
     if (rawSource == WhoopRepository.APPLE_HEALTH_SOURCE) return "Apple Health"
     // Fall back to the FusionSource display name for any other known source; else the raw id verbatim.
-    return com.noop.analytics.FusionSource.entries.firstOrNull { it.id == rawSource }?.displayName ?: rawSource
+    return com.noop.analytics.FusionSource.entries.firstOrNull { it.id == rawSource }?.displayName
+        ?: rawSource.replace(macAddress, "").trim(' ', '-', '_').ifBlank { "Unknown source" }
 }
 
-/** The tint for a per-metric provenance badge, keyed on the resolved LABEL, gold for Whoop, cyan for
- *  Apple Health, the positive status hue for on-device (and anything else). Matches the Data Sources
- *  footer + the Swift `provenanceTint` so the same source reads the same colour on Today. */
-internal fun provenanceLabelTint(label: String): Color = when (label) {
-    "Whoop" -> Palette.accent
-    "Apple Health" -> Palette.metricCyan
-    "Health Connect" -> Palette.metricPurple
+internal data class ResolvedProvenance(val rawSource: String, val deviceId: String, val label: String)
+
+/** Tint a per-metric badge by raw source: accent for the active sensor/WHOOP import, cyan for Apple Health,
+ *  purple for Health Connect, and the positive hue for on-device or other sources. */
+internal fun provenanceLabelTint(rawSource: String, deviceId: String = WhoopRepository.WHOOP_SOURCE): Color = when {
+    rawSource.equals(deviceId, ignoreCase = true) || rawSource.equals(WhoopRepository.WHOOP_SOURCE, ignoreCase = true) -> Palette.accent
+    rawSource.equals("$deviceId-noop", ignoreCase = true) ||
+        rawSource.equals("${WhoopRepository.WHOOP_SOURCE}-noop", ignoreCase = true) -> Palette.statusPositive
+    rawSource.equals(WhoopRepository.APPLE_HEALTH_SOURCE, ignoreCase = true) -> Palette.metricCyan
+    rawSource.equals(WhoopRepository.HEALTH_CONNECT_SOURCE, ignoreCase = true) -> Palette.metricPurple
     else -> Palette.statusPositive
 }
 

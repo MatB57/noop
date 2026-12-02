@@ -394,7 +394,7 @@ private fun DayCard(d: DailyMetric, effortScale: EffortScale) {
                 // import covers reads "Whoop" / "Apple Health". Computed rows keep the charge tint; imports
                 // use the accent tint to stand out. Mirrors macOS IntelligenceEngine.DaySource. (Sleep §2.6.)
                 val src = daySourceBadge(d.deviceId)
-                SourceBadge(src.first, tint = src.second)
+                SourceBadge(tr(src.first), tint = src.second)
             }
 
             Row(modifier = Modifier.fillMaxWidth()) {
