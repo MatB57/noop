@@ -559,8 +559,9 @@ private fun WhatMovesYouLink(onOpen: () -> Unit) {
                 // glyph (mirrors the iOS "WHAT MOVES YOU ›" overline). The descriptive line sits beneath.
                 Overline(tr("What moves you ›"), color = Palette.textPrimary)
                 Text(
-                    tr("Ranked, lag-aware: which of your habits actually move your Charge, plus your ") +
-                        tr("personal alcohol/caffeine dose-response."),
+                    tr(
+                        "See which habits are linked to changes in your Charge, and how it varies with alcohol or caffeine.",
+                    ),
                     style = NoopType.footnote,
                     color = Palette.textTertiary,
                 )

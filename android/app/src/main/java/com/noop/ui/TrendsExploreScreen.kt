@@ -72,13 +72,13 @@ import kotlin.math.roundToInt
 
 // MARK: - Window range (W / M / 3M / 6M / 1Y / ALL)
 
-private enum class ExploreRange(val days: Int?, val label: String, val windowName: String) {
-    Week(7, "W", "week"),
-    Month(30, "M", "month"),
-    Quarter(90, "3M", "quarter"),
-    Half(180, "6M", "6 months"),
-    Year(365, "1Y", "year"),
-    All(null, "ALL", "all time");
+private enum class ExploreRange(val days: Int?, val label: String, val windowName: String, val subtitle: String) {
+    Week(7, "W", "week", "Last 7 days"),
+    Month(30, "M", "month", "Last 30 days"),
+    Quarter(90, "3M", "3 months", "Last 90 days"),
+    Half(180, "6M", "6 months", "Last 6 months"),
+    Year(365, "1Y", "year", "Last 365 days"),
+    All(null, "ALL", "all time", "All history");
 
     /** This range plus every larger range, ascending , the auto-widen search order. */
     val widening: List<ExploreRange>
@@ -405,9 +405,9 @@ fun TrendsExploreScreen(vm: AppViewModel) {
         // RANGE BAR , overline + title + the one segmented window control, with a caption
         // that flags a sparse auto-widen.
         item {
-        Row(verticalAlignment = Alignment.Top) {
-            Column(modifier = Modifier.weight(1f)) {
-                Overline(selected.category)
+        Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Overline(tr(selected.category))
                 Text(selected.title, style = NoopType.title2, color = Palette.textPrimary)
                 // The plain-English one-liner for the three headline scores (Charge/Effort/Rest);
                 // null for every other metric, so only the scores show a subtitle here.
@@ -423,7 +423,7 @@ fun TrendsExploreScreen(vm: AppViewModel) {
             SegmentedPillControl(
                 items = ExploreRange.entries.toList(),
                 selection = range,
-                label = { it.label },
+                label = { tr(it.label) },
                 onSelect = { range = it },
             )
         }
@@ -610,14 +610,11 @@ private fun HeroChartCard(
     fellBack: Boolean,
 ) {
     val heroValue = latest?.let { metric.format(it.value) } ?: ","
-    val asOf = latest?.let { "${tr("as of")} ${it.day}" } ?: tr("no readings yet")
+    val asOf = latest?.let { "${tr("as of")} ${formatExploreDay(it.day, "d MMM yyyy")}" }
+        ?: tr("no readings yet")
     // The range bar above already prints the authoritative reading-count caption; the hero only
     // names its window so the count isn't doubled in one card height.
-    val subtitle = if (fellBack) {
-        "${tr("Trailing")} ${effectiveRange.windowName}"
-    } else {
-        "${tr("Trailing")} ${range.windowName}"
-    }
+    val subtitle = tr((if (fellBack) effectiveRange else range).subtitle)
     // Wash the hero card in the metric's domain world (Charge green / Effort amber / Rest indigo).
     NoopCard(tint = domainTint(metric.category)) {
         Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
@@ -673,8 +670,7 @@ private fun HeroChartCard(
                         listOf(days.first(), days.getOrNull(days.lastIndex / 2), days.last()).forEach { d ->
                             Text(
                                 d?.let {
-                                    runCatching { LocalDate.parse(it).format(DateTimeFormatter.ofPattern("d MMM", Locale.US)) }
-                                        .getOrDefault(it)
+                                    formatExploreDay(it, "d MMM")
                                 }.orEmpty(),
                                 style = NoopType.footnote,
                                 color = Palette.textTertiary,
@@ -858,6 +854,10 @@ private fun signed(metric: MetricSpec, delta: Double): String {
     return sign + metric.format(abs(delta))
 }
 
+private fun formatExploreDay(value: String, pattern: String): String = runCatching {
+    LocalDate.parse(value).format(DateTimeFormatter.ofPattern(pattern, Locale.getDefault()))
+}.getOrDefault(value)
+
 private fun rangeCaption(
     series: List<SeriesPoint>,
     windowed: List<SeriesPoint>,
@@ -868,6 +868,6 @@ private fun rangeCaption(
     if (series.isEmpty()) return "—"
     val n = windowed.size
     val unit = if (n == 1) tr("reading") else tr("readings")
-    return if (fellBack) "$n $unit · ${tr("Sparse · widened to")} ${effectiveRange.windowName}"
-    else "$n $unit · ${range.windowName}"
+    return if (fellBack) "$n $unit · ${tr("Sparse · widened to")} ${tr(effectiveRange.windowName)}"
+    else "$n $unit · ${tr(range.windowName)}"
 }

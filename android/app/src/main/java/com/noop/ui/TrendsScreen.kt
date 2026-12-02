@@ -745,9 +745,9 @@ private fun windowPoints(
 private fun caption(count: Int, eff: TrendsRange, selected: TrendsRange): String {
     val unit = if (count == 1) tr("reading") else tr("readings")
     return if (eff != selected) {
-        "$count $unit · ${tr("Sparse · widened to")} ${eff.longName}"
+        "$count $unit · ${tr("Sparse · widened to")} ${tr(eff.longName)}"
     } else {
-        "$count $unit · ${selected.longName}"
+        "$count $unit · ${tr(selected.longName)}"
     }
 }
 
@@ -922,7 +922,7 @@ private fun ChartWithAxes(
 /** ISO "yyyy-MM-dd" → "d MMM"; falls back to the raw string (or "" when null) if it doesn't parse. */
 private fun prettyAxisDate(day: String?): String =
     day?.let {
-        runCatching { LocalDate.parse(it).format(DateTimeFormatter.ofPattern("d MMM", Locale.US)) }
+        runCatching { LocalDate.parse(it).format(DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())) }
             .getOrDefault(it)
     }.orEmpty()
 

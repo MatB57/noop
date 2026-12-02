@@ -111,7 +111,7 @@ fun BackupSyncScreen(onClose: () -> Unit = {}) {
 
     LazyScreenScaffold(
         title = tr("Backup & Sync"),
-        subtitle = tr("Save a full backup to a folder you choose - point it at Google Drive / Dropbox for off-device sync."),
+        subtitle = tr("Save a full backup to a folder you choose. Choose a folder synced by Google Drive or Dropbox to keep a copy off this device."),
         leading = {
             IconButton(onClick = onClose) {
                 Icon(Icons.Filled.Close, contentDescription = tr("Close"), tint = Palette.textPrimary)
@@ -124,13 +124,12 @@ fun BackupSyncScreen(onClose: () -> Unit = {}) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(tr("Backup folder"), style = NoopType.headline, color = Palette.textPrimary)
                     Text(
-                        treeUri?.let { "Saving to: ${folderLabel(it)}" }
+                        treeUri?.let { tr("Saving to: %@").replace("%@", folderLabel(it)) }
                             ?: tr("No folder chosen yet. Pick one your cloud app already syncs, or any local folder."),
                         style = NoopType.footnote, color = Palette.textTertiary,
                     )
                     Text(
-                        tr("Tip: a desktop Drive / Dropbox app auto-syncs a chosen folder. On the phone, save to a ") +
-                            tr("folder a sync app (e.g. FolderSync / Autosync) keeps in your cloud."),
+                        tr("Tip: a desktop Drive or Dropbox app can sync a selected folder automatically. On this phone, choose a folder that your sync app keeps in the cloud."),
                         style = NoopType.caption, color = Palette.accent,
                     )
                     NoopButton(
@@ -155,8 +154,9 @@ fun BackupSyncScreen(onClose: () -> Unit = {}) {
                         ) {
                             Text(tr("Daily auto-backup"), style = NoopType.body, color = Palette.textPrimary)
                             Text(
-                                tr("Writes a fresh backup to your folder about once a day (keeps the latest ") +
-                                    "${BackupSyncPrefs.keepCount(context)}). Off by default - flip it on if you want it.",
+                                tr("Writes a fresh backup to your folder about once a day and keeps the latest %lld backups.")
+                                    .replace("%lld", BackupSyncPrefs.keepCount(context).toString()) + " " +
+                                    tr(if (auto) "Automatic daily backups are enabled on this device." else "Automatic daily backups are disabled by default."),
                                 style = NoopType.footnote, color = Palette.textTertiary,
                             )
                         }
@@ -180,7 +180,7 @@ fun BackupSyncScreen(onClose: () -> Unit = {}) {
                     }
                     Text(
                         if (lastMs > 0L) {
-                            "Last backup: ${DateUtils.getRelativeTimeSpanString(lastMs)}"
+                            tr("Last backup: %@").replace("%@", DateUtils.getRelativeTimeSpanString(lastMs).toString())
                         } else {
                             tr("No backup yet.")
                         },
@@ -352,5 +352,8 @@ private val RESTORE_MIME_TYPES = arrayOf(
 /** A short, human label for a SAF tree Uri (the part after the volume colon). */
 private fun folderLabel(treeUri: Uri): String {
     val seg = treeUri.lastPathSegment ?: return tr("selected folder")
+    // Some providers expose an opaque encoded document identifier rather than a folder name.
+    // Never show that provider URI in the screen; use a neutral label instead.
+    if (seg.contains("doc=") || seg.startsWith("acc=")) return tr("selected folder")
     return seg.substringAfterLast(':').ifBlank { seg }
 }

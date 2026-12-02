@@ -87,7 +87,7 @@ fun SmartAlarmScreen(vm: AppViewModel) {
         AlarmSettingsCard {
             ToggleRowLocal(
                 label = tr("Wake me with a smart alarm"),
-                help = "A guaranteed OS alarm is set for the end of your window; the strap stream can move it earlier if you're sleeping lightly.",
+                help = tr("A guaranteed OS alarm is set for the end of your window; the strap stream can move it earlier if you're sleeping lightly."),
                 checked = enabled,
                 onChange = { want ->
                     if (want && !vm.canScheduleExactAlarms()) {

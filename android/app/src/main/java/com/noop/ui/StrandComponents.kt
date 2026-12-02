@@ -53,7 +53,7 @@ internal fun ThreeDaySelectorBar(
                 1 -> "Yesterday"
                 else -> "2 days ago"
             }
-            val date = day.format(DateTimeFormatter.ofPattern("d MMM", Locale.US))
+            val date = day.format(DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()))
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -76,7 +76,7 @@ internal fun ThreeDaySelectorBar(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    text = label,
+                    text = tr(label),
                     style = NoopType.caption,
                     color = if (selected) Palette.textPrimary else Palette.textSecondary,
                     maxLines = 1,

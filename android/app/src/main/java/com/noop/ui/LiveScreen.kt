@@ -293,7 +293,8 @@ fun LiveScreen(viewModel: AppViewModel, onManageDevices: () -> Unit = {}) {
                 )
                 Text(
                     if (live.syncChunksThisSession > 0)
-                        "Syncing your strap history… ${live.syncChunksThisSession} chunks pulled"
+                        tr("Syncing your strap history…") + " " +
+                            tr("%lld chunks pulled").replace("%lld", live.syncChunksThisSession.toString())
                     else tr("Syncing your strap history…"),
                     style = NoopType.footnote,
                     color = Palette.textSecondary,
@@ -311,7 +312,7 @@ fun LiveScreen(viewModel: AppViewModel, onManageDevices: () -> Unit = {}) {
             } else {
                 live.lastSyncAt?.let { at ->
                     Text(
-                        "History synced ${relativeAgo(at)}",
+                        tr("History synced %@").replace("%@", relativeAgo(at)),
                         style = NoopType.footnote,
                         color = Palette.textTertiary,
                         modifier = Modifier.fillMaxWidth(),
@@ -1120,7 +1121,8 @@ private fun signalTiles(live: LiveState, bpm: Int?, activeConnection: Boolean): 
     ),
     SignalTile(
         tr("R-R intervals"),
-        if (live.rrRecent.isEmpty()) tr("Missing") else "${live.rrRecent.size} recent",
+        if (live.rrRecent.isEmpty()) tr("Missing")
+        else tr("%lld recent").replace("%lld", live.rrRecent.size.toString()),
         rollingRMSSD(live.rrRecent)?.let { "RMSSD ${it.roundToInt()} ms" } ?: tr("Needs interval frames"),
         if (live.rrRecent.isEmpty()) Palette.textTertiary else Palette.metricCyan,
     ),
@@ -1214,16 +1216,16 @@ private fun batteryTint(pct: Double?): Color = when {
 }
 
 /**
- * Coarse relative-time label for the "History synced N ago" sync-status line. Pure + unit-tested
- * (RelativeAgoTest); [nowSec] is injectable for determinism. Buckets to just-now / min / h / d. (PR #85)
+ * Localized relative-time label shared by the live, devices and updates screens.
+ * [nowSec] is injectable for deterministic time buckets in RelativeAgoTest.
  */
 internal fun relativeAgo(epochSec: Long, nowSec: Long = System.currentTimeMillis() / 1000L): String {
     val d = (nowSec - epochSec).coerceAtLeast(0)
     return when {
-        d < 60L -> "just now"
-        d < 3600L -> "${d / 60L} min ago"
-        d < 86_400L -> "${d / 3600L} h ago"
-        else -> "${d / 86_400L} d ago"
+        d < 60L -> tr("just now")
+        d < 3600L -> tr("%lld min ago").replace("%lld", (d / 60L).toString())
+        d < 86_400L -> tr("%lld h ago").replace("%lld", (d / 3600L).toString())
+        else -> tr("%lld d ago").replace("%lld", (d / 86_400L).toString())
     }
 }
 

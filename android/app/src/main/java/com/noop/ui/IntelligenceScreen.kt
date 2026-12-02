@@ -33,7 +33,9 @@ import com.noop.analytics.RecoveryForecast
 import com.noop.analytics.RecoveryForecaster
 import com.noop.data.DailyMetric
 import java.time.LocalDate
-import java.util.Calendar
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
+import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
@@ -129,14 +131,14 @@ fun IntelligenceScreen(vm: AppViewModel) {
                     SegmentedPillControl(
                         items = IntelRange.entries.toList(),
                         selection = range,
-                        label = { it.label },
+                        label = { tr(it.label) },
                         onSelect = { range = it },
                     )
                 }
             }
             item {
                 Text(
-                    "${filtered.size} ${if (filtered.size == 1) "day" else "days"}",
+                    "${filtered.size} ${tr(if (filtered.size == 1) "day" else "days")}",
                     style = NoopType.footnote,
                     color = Palette.textTertiary,
                 )
@@ -177,7 +179,7 @@ private fun ForecastCard(f: RecoveryForecast) {
     val charge = f.charge.roundToInt()
     val band = f.band.roundToInt()
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-        SectionHeader(tr("Tomorrow's Charge"), overline = tr("Evening forecast"), trailing = "Estimate")
+        SectionHeader(tr("Tomorrow's Charge"), overline = tr("Evening forecast"), trailing = tr("Estimate"))
         NoopCard(padding = 20.dp) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -199,7 +201,7 @@ private fun ForecastCard(f: RecoveryForecast) {
                         modifier = Modifier.padding(top = 4.dp),
                     )
                     Text(
-                        Palette.recoveryState(f.charge),
+                        tr(Palette.recoveryState(f.charge)),
                         style = NoopType.overline,
                         color = Palette.recoveryColor(f.charge),
                         modifier = Modifier.padding(top = 2.dp),
@@ -210,21 +212,40 @@ private fun ForecastCard(f: RecoveryForecast) {
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(
-                        "You'll likely wake around $charge ± $band Charge if you sleep about " +
-                            "${sleepHoursLabel(f.plannedSleepHours)} tonight.",
+                        formatLocalized(
+                            tr("You'll likely wake around %lld ± %lld Charge if you sleep about %@ tonight."),
+                            charge.toString(),
+                            band.toString(),
+                            sleepHoursLabel(f.plannedSleepHours),
+                        ),
                         style = NoopType.subhead,
                         color = Palette.textSecondary,
                     )
                     Text(
-                        "Estimate from today's effort, your typical sleep and your ${f.nights}-night " +
-                            tr("recovery baseline - not a measurement. Your real Charge is scored from ") +
-                            "tomorrow's HRV when you wake.",
+                        formatLocalized(
+                            tr("Estimate from today's effort, your typical sleep and your %lld-night recovery baseline, not a measurement. Your real Charge is scored from tomorrow's HRV when you wake."),
+                            f.nights.toString(),
+                        ),
                         style = NoopType.footnote,
                         color = Palette.textTertiary,
                     )
                 }
             }
         }
+    }
+}
+
+private fun formatLocalized(template: String, vararg values: String): String {
+    var formatted = template
+    values.forEachIndexed { index, value ->
+        val position = index + 1
+        formatted = formatted
+            .replace("%${position}\$lld", value)
+            .replace("%${position}\$@", value)
+    }
+    var nextValue = 0
+    return Regex("%lld|%@").replace(formatted) { match ->
+        values.getOrNull(nextValue++) ?: match.value
     }
 }
 
@@ -255,12 +276,8 @@ private fun ExplainerCard(effortScale: EffortScale) {
                 Text(tr("How this works"), style = NoopType.headline, color = Palette.textPrimary)
             }
             Text(
-                tr("Charge weighs your heart-rate variability against your personal baseline ") +
-                    "(~55%), resting heart rate (~20%), rest quality (~15%), respiration (~5%) " +
-                    "and skin-temperature deviation (~5%). Effort is a 0 - ${UnitFormatter.effortScaleMax(effortScale)} " +
-                    "cardiovascular load from time spent in each heart-rate zone. Rest is staged " +
-                    "from movement and heart rate. The full on-device recompute from the strap's raw " +
-                    "streams is a later port; the scores below are read from each day's cached metrics.",
+                tr("Charge weighs your heart-rate variability against your personal baseline (~55%), resting heart rate (~20%), rest quality (~15%), respiration (~5%) and skin-temperature deviation (~5%). Effort is a 0–%@ cardiovascular load from time spent in each heart-rate zone. Rest is staged from movement and heart rate. The full on-device recompute from the strap's raw streams is a later port; the scores below are read from each day's cached metrics.")
+                    .replace("%@", UnitFormatter.effortScaleMax(effortScale)),
                 style = NoopType.subhead,
                 color = Palette.textSecondary,
             )
@@ -284,12 +301,7 @@ private fun EmptyNote() {
                 modifier = Modifier.size(18.dp),
             )
             Text(
-                tr("No scored days yet. Sync your strap to collect raw streams. Effort and Rest are ") +
-                    tr("scored once a day's data is in. Charge needs about four nights of sleep to learn your ") +
-                    tr("baseline (you'll see \"Calibrating\" until then), and keeps sharpening over your first ") +
-                    "couple of weeks. On a WHOOP 5 or MG the strap banks little history, so that night count " +
-                    "can climb slowly or sit at 0 of 4 until you have worn it across a few nights. That's " +
-                    "its sync limit, not a fault. Import your WHOOP export to skip the wait.",
+                tr("No scored days yet. Sync your strap to collect data. Charge needs about four nights of sleep to learn your baseline. WHOOP 5 and MG store limited history, so this may take a few nights of wear. You can also import your WHOOP export."),
                 style = NoopType.subhead,
                 color = Palette.textSecondary,
             )
@@ -308,11 +320,11 @@ private fun ModelBreakdownCard(effortScale: EffortScale) {
     NoopCard(padding = 20.dp, tint = Palette.chargeColor) {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Overline(tr("Charge model"))
-            WeightRow("Heart-rate variability", "~55%", 0.55f, Palette.metricPurple)
-            WeightRow("Resting heart rate", "~20%", 0.20f, Palette.metricRose)
-            WeightRow("Rest quality", "~15%", 0.15f, Palette.metricCyan)
-            WeightRow("Respiration", "~5%", 0.05f, Palette.accent)
-            WeightRow("Skin-temperature deviation", "~5%", 0.05f, Palette.metricAmber)
+            WeightRow(tr("Heart-rate variability"), "~55%", 0.55f, Palette.metricPurple)
+            WeightRow(tr("Resting heart rate"), "~20%", 0.20f, Palette.metricRose)
+            WeightRow(tr("Rest quality"), "~15%", 0.15f, Palette.metricCyan)
+            WeightRow(tr("Respiration"), "~5%", 0.05f, Palette.accent)
+            WeightRow(tr("Skin-temperature deviation"), "~5%", 0.05f, Palette.metricAmber)
 
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
@@ -325,7 +337,7 @@ private fun ModelBreakdownCard(effortScale: EffortScale) {
                     modifier = Modifier.weight(1f),
                 )
                 Text(
-                    "0 - ${UnitFormatter.effortScaleMax(effortScale)} scale",
+                    tr("0–%@ scale").replace("%@", UnitFormatter.effortScaleMax(effortScale)),
                     style = NoopType.captionNumber,
                     color = Palette.effortColor,
                 )
@@ -399,31 +411,31 @@ private fun DayCard(d: DailyMetric, effortScale: EffortScale) {
 
             Row(modifier = Modifier.fillMaxWidth()) {
                 DayStat(
-                    "Charge",
+                    tr("Charge"),
                     d.recovery?.let { "${it.roundToInt()}%" } ?: "—",
                     d.recovery?.let { Palette.recoveryColor(it) } ?: Palette.textSecondary,
                     Modifier.weight(1f),
                 )
                 DayStat(
-                    "Effort",
+                    tr("Effort"),
                     d.strain?.let { UnitFormatter.effortDisplay(it, effortScale) } ?: "—",
                     d.strain?.let { Palette.strainColor(it) } ?: Palette.textSecondary,
                     Modifier.weight(1f),
                 )
                 DayStat(
-                    "Rest",
+                    tr("Rest"),
                     sleepValue(d.totalSleepMin),
                     Palette.restColor,
                     Modifier.weight(1f),
                 )
                 DayStat(
-                    "HRV",
+                    tr("HRV"),
                     d.avgHrv?.let { "${it.roundToInt()}" } ?: "—",
                     Palette.metricPurple,
                     Modifier.weight(1f),
                 )
                 DayStat(
-                    "RHR",
+                    tr("RHR"),
                     d.restingHr?.toString() ?: "—",
                     Palette.metricRose,
                     Modifier.weight(1f),
@@ -486,27 +498,13 @@ internal fun daySourceBadge(deviceId: String): Pair<String, Color> = when {
 
 /** Recent-window options for the By Day list. `days == null` means show everything. */
 private enum class IntelRange(val days: Int?, val label: String) {
-    Week(7, "W"), Month(30, "M"), Quarter(90, "3M"),
+    Week(7, "1W"), Month(30, "1M"), Quarter(90, "3M"),
     Half(180, "6M"), Year(365, "1Y"), All(null, "ALL"),
 }
 
 /** "YYYY-MM-DD" → "Mon 5 Jun"; falls back to the raw key if it doesn't parse. */
-private fun prettyDay(day: String): String {
-    return try {
-        val parts = day.split("-")
-        val y = parts[0].toInt()
-        val mo = parts[1].toInt()
-        val da = parts[2].toInt()
-        val cal = Calendar.getInstance().apply { set(y, mo - 1, da) }
-        val dow = arrayOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")[
-            cal.get(Calendar.DAY_OF_WEEK) - 1,
-        ]
-        val month = arrayOf(
-            "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-            "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-        )[mo - 1]
-        "$dow $da $month"
-    } catch (_: Exception) {
-        day
-    }
+private fun prettyDay(day: String): String = try {
+    LocalDate.parse(day).format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault()))
+} catch (_: DateTimeParseException) {
+    day
 }

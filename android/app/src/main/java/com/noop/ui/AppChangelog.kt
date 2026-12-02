@@ -2327,7 +2327,7 @@ object AppChangelog {
         Expectation(
             icon = Icons.Outlined.Science,
             title = "Independent, and experimental",
-            body = "NOOP is a personal, open project - not the WHOOP app, and not affiliated with WHOOP. It reads a strap you own, on your own device. Treat it as a capable work-in-progress rather than a finished product.",
+            body = "NOOP is a personal, open project: not the WHOOP app, and not affiliated with WHOOP. It reads a strap you own, on your own device. Treat it as a capable work-in-progress rather than a finished product.",
         ),
         Expectation(
             icon = Icons.Outlined.VerifiedUser,

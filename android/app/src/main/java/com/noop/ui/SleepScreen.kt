@@ -583,7 +583,7 @@ private fun SleepMarkRow(onMark: (SleepMarkType) -> Unit) {
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(Icons.Filled.Bedtime, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text(tr("Bedtime"), style = NoopType.caption)
+                Text(tr("Bedtime marker"), style = NoopType.caption, maxLines = 1)
             }
         }
         IconButton(
@@ -592,7 +592,7 @@ private fun SleepMarkRow(onMark: (SleepMarkType) -> Unit) {
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(Icons.Filled.WbSunny, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text(tr("Wake"), style = NoopType.caption)
+                Text(tr("Wake marker"), style = NoopType.caption, maxLines = 1)
             }
         }
     }
@@ -3177,7 +3177,7 @@ private fun durationText(minutes: Double): String {
 /** "Wed 4 Jun · 22:50–06:48" style trailing label from the session clock, when available. */
 private fun shortDayLabel(day: String): String =
     runCatching {
-        LocalDate.parse(day).format(DateTimeFormatter.ofPattern("d MMM", Locale.US))
+        LocalDate.parse(day).format(DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()))
     }.getOrDefault(day)
 
 private fun List<Double>.averageOrNull(): Double? =
@@ -3191,7 +3191,7 @@ private fun clockLabel(latest: DailyMetric, session: SleepSession?): String {
 }
 
 internal fun dayStringLabel(day: String): String =
-    runCatching { LocalDate.parse(day).format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.US)) }
+    runCatching { LocalDate.parse(day).format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault())) }
         .getOrDefault(day)
 
 /** "Wed 4 Jun · 22:50–06:48" — the night-nav header's date · onset–wake line. (#160) */

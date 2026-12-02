@@ -7,6 +7,7 @@ import com.noop.analytics.MarkerCatalog
 import com.noop.data.ImportSummary
 import com.noop.data.LabMarkerRow
 import com.noop.data.WhoopRepository
+import com.noop.i18n.Fr.tr
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.text.SimpleDateFormat
@@ -103,17 +104,20 @@ object LabMarkerCsvImport {
             context.contentResolver.openInputStream(uri)?.use { it.readCappedBytes(MAX_BYTES) }
                 ?: throw IllegalStateException("Could not open input stream for $uri")
         } catch (e: Exception) {
-            return ImportSummary.failure(SOURCE_LABEL, "Could not read CSV: ${e.message ?: "unknown error"}")
+            return ImportSummary.failure(
+                SOURCE_LABEL,
+                tr("Could not read CSV: %s").format(e.message ?: tr("Unknown error")),
+            )
         }
 
         val result = parse(bytes)
         if (result.fileTooLarge) {
-            return ImportSummary.failure(SOURCE_LABEL, "That file is too large for a markers CSV import.")
+            return ImportSummary.failure(SOURCE_LABEL, tr("That file is too large for a markers CSV import."))
         }
         if (result.rows.isEmpty()) {
             return ImportSummary.failure(
                 SOURCE_LABEL,
-                "No usable rows found. Check the file has date, marker and value columns.",
+                tr("No usable rows found. Check the file has date, marker and value columns."),
             )
         }
 
@@ -142,10 +146,9 @@ object LabMarkerCsvImport {
             firstDay = result.earliestDay,
             lastDay = result.latestDay,
             message = buildString {
-                append("Imported ${result.importedReadings} reading")
-                if (result.importedReadings != 1) append("s")
-                append(" across ${result.distinctMarkers} marker")
-                if (result.distinctMarkers != 1) append("s")
+                val readings = if (result.importedReadings == 1) tr("1 reading") else tr("%d readings").format(result.importedReadings)
+                val markers = if (result.distinctMarkers == 1) tr("1 marker") else tr("%d markers").format(result.distinctMarkers)
+                append(tr("Imported %1\$s across %2\$s").format(readings, markers))
                 if (result.earliestDay != null && result.latestDay != null &&
                     result.earliestDay != result.latestDay
                 ) {
@@ -153,9 +156,11 @@ object LabMarkerCsvImport {
                 }
                 append(".")
                 if (result.skippedRows > 0) {
-                    append(" ${result.skippedRows} row")
-                    if (result.skippedRows != 1) append("s")
-                    append(" skipped.")
+                    append(' ')
+                    append(
+                        if (result.skippedRows == 1) tr("1 row skipped.")
+                        else tr("%d rows skipped.").format(result.skippedRows),
+                    )
                 }
             },
         )

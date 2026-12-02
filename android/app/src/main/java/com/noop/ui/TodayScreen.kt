@@ -1000,7 +1000,8 @@ fun TodayScreen(
             val keyDate = runCatching { LocalDate.parse(selectedDayKey) }.getOrNull() ?: selectedDay
             keyDate
         }
-        val humanDate = dateForHeader.format(DateTimeFormatter.ofPattern("EEE, d MMM", Locale.getDefault()))
+        // Keep the visible line compact; the full weekday and month remain in the accessible label.
+        val humanDate = dateForHeader.format(DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()))
         val accessibleDate = dateForHeader.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault()))
         Box(modifier = Modifier.fillMaxWidth().staggeredAppear(0)) {
             LiquidTodayHeader(
@@ -2382,6 +2383,7 @@ private fun ScoreHeroRow(
         ) {
             // Sleep first, then readiness and today's effort, matching the morning reading order.
             HeroRingColumn(
+                modifier = Modifier.weight(1f),
                 domain = DomainTheme.Rest,
                 onInfo = { onScoreInfo(ScoreSection.REST) },
                 provenance = restProvenance,
@@ -2404,6 +2406,7 @@ private fun ScoreHeroRow(
                 }
             }
             HeroRingColumn(
+                modifier = Modifier.weight(1f),
                 domain = DomainTheme.Charge,
                 onInfo = { onScoreInfo(ScoreSection.CHARGE) },
                 provenance = chargeProvenance,
@@ -2436,6 +2439,7 @@ private fun ScoreHeroRow(
                 }
             }
             HeroRingColumn(
+                modifier = Modifier.weight(1f),
                 domain = DomainTheme.Effort,
                 onInfo = { onScoreInfo(ScoreSection.EFFORT) },
                 onRingTap = onOpenWorkouts,
@@ -2472,6 +2476,7 @@ private fun ScoreHeroRow(
  */
 @Composable
 private fun HeroRingColumn(
+    modifier: Modifier = Modifier,
     domain: DomainTheme,
     onInfo: () -> Unit,
     provenance: ResolvedProvenance? = null,
@@ -2482,6 +2487,7 @@ private fun HeroRingColumn(
     ring: @Composable () -> Unit,
 ) {
     Column(
+        modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {

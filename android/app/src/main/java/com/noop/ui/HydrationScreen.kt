@@ -57,6 +57,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.noop.analytics.HydrationGoal
 import com.noop.analytics.HydrationStore
 import kotlinx.coroutines.launch
+import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -152,6 +153,11 @@ fun HydrationScreen(viewModel: AppViewModel) {
     }
 
     val fraction = if (goalMl > 0) (totalMl / goalMl).toFloat() else 0f
+    val goalPercent = kotlin.math.min(100, (fraction * 100).toInt())
+    val goalProgress = tr("%lld%% of today's goal").replace(
+        "%lld%%",
+        NumberFormat.getPercentInstance().format(goalPercent / 100.0),
+    )
     val accent = hydrationAccent
 
     // #798 - the custom-amount entry. Logs any whole-ml amount the Sip/Cup/Bottle quick buttons don't
@@ -217,7 +223,7 @@ fun HydrationScreen(viewModel: AppViewModel) {
                         ) {
                             CountUpText(
                                 value = totalMl / 1000.0,
-                                format = { String.format(Locale.US, "%.1f", it) },
+                                format = { String.format(Locale.getDefault(), "%.1f", it) },
                                 style = NoopType.number(40f, weight = FontWeight.Bold).copy(
                                     shadow = Shadow(
                                         color = Color.Black.copy(alpha = 0.5f),
@@ -228,7 +234,7 @@ fun HydrationScreen(viewModel: AppViewModel) {
                                 color = Color.White,
                             )
                             Text(
-                                String.format(Locale.US, "of %.1f L", goalMl / 1000.0),
+                                tr("of %@ L").replace("%@", String.format(Locale.getDefault(), "%.1f", goalMl / 1000.0)),
                                 style = NoopType.subhead,
                                 color = Color.White.copy(alpha = 0.72f),
                             )
@@ -244,12 +250,11 @@ fun HydrationScreen(viewModel: AppViewModel) {
                         modifier = Modifier
                             .fillMaxWidth()
                             .semantics {
-                                contentDescription =
-                                    "${kotlin.math.min(100, (fraction * 100).toInt())} percent of today's goal"
+                                contentDescription = goalProgress
                             },
                     )
                     Text(
-                        "${kotlin.math.min(100, (fraction * 100).toInt())}% of today's goal",
+                        goalProgress,
                         style = NoopType.footnote,
                         color = Color.White.copy(alpha = 0.6f),
                     )
@@ -295,7 +300,9 @@ fun HydrationScreen(viewModel: AppViewModel) {
         }
         item {
             Text(
-                "Sip ${HydrationGoal.SIP_ML} ml · Cup ${HydrationGoal.CUP_ML} ml · Bottle ${HydrationGoal.BOTTLE_ML} ml",
+                "${tr("Sip")} ${HydrationGoal.SIP_ML} ml · " +
+                    "${tr("Cup")} ${HydrationGoal.CUP_ML} ml · " +
+                    "${tr("Bottle")} ${HydrationGoal.BOTTLE_ML} ml",
                 style = NoopType.footnote,
                 color = Palette.textTertiary,
             )
@@ -355,7 +362,7 @@ fun HydrationScreen(viewModel: AppViewModel) {
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                             lastLoggedMl?.let { last ->
                                 NoopButton(
-                                    text = "Undo last ($last ml)",
+                                    text = tr("Undo last (%@ ml)").replace("%@", last.toString()),
                                     leadingIcon = Icons.AutoMirrored.Filled.Undo,
                                     kind = NoopButtonKind.Secondary,
                                     modifier = Modifier.weight(1f),
@@ -507,7 +514,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawRoundRectBar(
 /** The single-letter weekday for a yyyy-MM-dd key (M T W T F S S), or "·" when unparseable. */
 private fun weekdayInitial(dayKey: String): String =
     runCatching {
-        LocalDate.parse(dayKey).format(DateTimeFormatter.ofPattern("EEE", Locale.US)).take(1)
+        LocalDate.parse(dayKey).format(DateTimeFormatter.ofPattern("EEE", Locale.getDefault())).take(1)
     }.getOrDefault("·")
 
 /**

@@ -173,11 +173,14 @@ class SleepImportedFiguresTest {
     @Test
     fun dayStringLabelIsTimezoneIndependent() {
         val prev = java.util.TimeZone.getDefault()
+        val prevLocale = java.util.Locale.getDefault()
         try {
             java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("America/Los_Angeles"))
+            java.util.Locale.setDefault(java.util.Locale.US)
             assertEquals("Mon 1 Jun", dayStringLabel("2026-06-01"))
         } finally {
             java.util.TimeZone.setDefault(prev)
+            java.util.Locale.setDefault(prevLocale)
         }
     }
 }

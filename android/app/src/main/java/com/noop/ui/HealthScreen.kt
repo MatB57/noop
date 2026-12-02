@@ -259,7 +259,7 @@ private fun SyncStatusSection(vm: AppViewModel, onSyncNow: () -> Unit) {
                         // arrived, so it must not read as a green "History synced" success.
                         StatePill(title = tr("Last synced"), tone = StrandTone.Neutral, showsDot = false)
                         Text(
-                            relativeAgo(live.lastSyncAt!!),
+                            healthSyncAge(live.lastSyncAt!!),
                             style = NoopType.footnote,
                             color = Palette.textSecondary,
                         )
@@ -285,12 +285,13 @@ private fun SyncStatusSection(vm: AppViewModel, onSyncNow: () -> Unit) {
                     enabled = canSync,
                     modifier = Modifier.semantics {
                         contentDescription = if (canSync) {
-                            tr("Sync now. Pulls your strap's stored history immediately, without waiting ") +
-                                tr("for the next automatic sync.")
+                            tr("Sync now") + ". " +
+                                tr("Pulls your strap's stored history immediately, without waiting for the next automatic sync.")
                         } else if (live.backfilling) {
                             tr("Sync now. A sync is already in progress.")
                         } else {
-                            tr("Sync now. Connect your strap first.")
+                            tr("Sync now") + ". " +
+                                tr("Connect your strap to sync its stored history. Until then, only imported data shows here.")
                         }
                     },
                     onClick = onSyncNow,
@@ -306,13 +307,21 @@ private fun SyncStatusSection(vm: AppViewModel, onSyncNow: () -> Unit) {
     }
 }
 
+private fun healthSyncAge(epochSec: Long): String {
+    val elapsedSec = (System.currentTimeMillis() / 1000L - epochSec).coerceAtLeast(0L)
+    return when {
+        elapsedSec < 60L -> tr("just now")
+        elapsedSec < 3_600L -> tr("%lld min ago").replace("%lld", (elapsedSec / 60L).toString())
+        elapsedSec < 86_400L -> tr("%lld h ago").replace("%lld", (elapsedSec / 3_600L).toString())
+        else -> tr("%lld d ago").replace("%lld", (elapsedSec / 86_400L).toString())
+    }
+}
+
 /** The helper line below the Sync-now button: explains the current state (syncing / offline / pairing /
  *  ready), copy-matched to HealthView.swift's SyncStatusSection.helperText. */
 private fun syncHelperText(live: LiveState): String = when {
-    live.backfilling -> tr("Pulling your strap's stored history. This drains oldest-first; a deep backlog ") +
-        tr("now continues automatically across passes instead of waiting between syncs.")
-    !live.connected -> tr("Connect your strap to sync its stored history. Until then, only imported data ") +
-        tr("shows here.")
+    live.backfilling -> tr("Pulling your strap's stored history. This drains oldest-first; a deep backlog now continues automatically across passes instead of waiting between syncs.")
+    !live.connected -> tr("Connect your strap to sync its stored history. Until then, only imported data shows here.")
     !live.bonded -> tr("Finishing the pairing handshake. Sync now becomes available once the strap is paired.")
     else -> tr("Syncs your strap's stored history right away, instead of waiting for the next automatic sync.")
 }
@@ -1022,7 +1031,7 @@ fun VitalSignsScreen(vm: AppViewModel, onVitalClick: (String) -> Unit = {}) {
             VitalsSection(
                 title = tr("Vital Signs"),
                 overline = selectedDayLabel(selectedDayOffset),
-                trailing = "as of ${selectedMetric.day}",
+                trailing = asOfLabel(selectedMetric.day),
                 vitals = vitals,
                 onVitalClick = onVitalClick,
                 footer = false,
@@ -1545,7 +1554,7 @@ private data class Vital(
     val accessibilityText: String =
         formattedValue?.let {
             listOfNotNull("$label: $it", asOfLabel, stateCaption).joinToString(", ")
-        } ?: "$label: no data"
+        } ?: "$label: ${tr("no data")}"
 }
 
 private enum class VitalCaptionMode {
@@ -1575,13 +1584,13 @@ private fun vitalsFor(
         val sign = if (diff >= 0.0) "+" else "-"
         val mag = kotlin.math.abs(diff)
         val num = if (decimals == 0) mag.roundToInt().toString()
-        else String.format(Locale.US, "%.${decimals}f", mag)
+        else String.format(Locale.getDefault(), "%.${decimals}f", mag)
         return "($sign$num)"
     }
     fun rangeCaption(allValues: List<Double>, unit: String, format: (Double) -> String): String? {
         val min = allValues.minOrNull() ?: return null
         val max = allValues.maxOrNull() ?: return null
-        return "${tr("within")} ${format(min)} -- ${format(max)} $unit"
+        return tr("Range: %@").replace("%@", "${format(min)}–${format(max)} $unit")
     }
     // Trailing values (oldest → newest) feeding each tile's sparkline trail. Built from the same
     // history already gathered for banding, including the displayed day's value. Presentation-only.
@@ -1617,12 +1626,13 @@ private fun vitalsFor(
             UnitFormatter.temperatureDeltaFromCelsius(c, tempUnit, decimals = 1)
         }
         full.removeSuffix(" $skinUnitLabel")
+            .replace('.', java.text.DecimalFormatSymbols.getInstance().decimalSeparator)
     }
     val previousSkin = history.asReversed().asSequence()
         .mapNotNull { row -> row.skinTempDevC?.takeIf { VitalBands.isAbsoluteSkinTemp(it) == skinIsAbsolute } }
         .firstOrNull()
-    val respRangeCaption = rangeCaption(days.mapNotNull { it.respRateBpm }, "rpm") { String.format(Locale.US, "%.1f", it) }
-    val spo2RangeCaption = rangeCaption(days.mapNotNull { it.spo2Pct }, "%") { String.format(Locale.US, "%.0f", it) }
+    val respRangeCaption = rangeCaption(days.mapNotNull { it.respRateBpm }, "rpm") { String.format(Locale.getDefault(), "%.1f", it) }
+    val spo2RangeCaption = rangeCaption(days.mapNotNull { it.spo2Pct }, "%") { String.format(Locale.getDefault(), "%.0f", it) }
     val rhrRangeCaption = rangeCaption(days.mapNotNull { it.restingHr?.toDouble() }, "bpm") { it.roundToInt().toString() }
     val hrvRangeCaption = rangeCaption(days.mapNotNull { it.avgHrv }, "ms") { it.roundToInt().toString() }
     val skinRangeCaption = rangeCaption(
@@ -2028,7 +2038,7 @@ private fun asOfLabel(day: String?): String? {
     return when (date) {
         today -> tr("as of today")
         today.minusDays(1) -> tr("as of yesterday")
-        else -> "${tr("as of")} ${date.format(DateTimeFormatter.ofPattern("d MMM", Locale.US))}"
+        else -> "${tr("as of")} ${date.format(DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()))}"
     }
 }
 
