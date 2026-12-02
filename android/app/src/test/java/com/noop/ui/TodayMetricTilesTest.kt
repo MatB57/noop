@@ -20,6 +20,20 @@ import org.junit.Test
  */
 class TodayMetricTilesTest {
 
+    @Test
+    fun todayEffortTileResolution_matchesHeroAndKeepsZeroDistinctFromMissing() {
+        // When no live score is available, preserve the stored DailyMetric value.
+        assertEquals(42.0, resolveTodayEffort(liveTodayStrain = null, storedStrain = 42.0)!!, 0.0)
+        // During the day, the live score wins when it has accrued beyond the stored row.
+        assertEquals(55.0, resolveTodayEffort(liveTodayStrain = 55.0, storedStrain = 42.0)!!, 0.0)
+        // Never let a lagging live calculation lower an already-earned stored score.
+        assertEquals(42.0, resolveTodayEffort(liveTodayStrain = 31.0, storedStrain = 42.0)!!, 0.0)
+        // Zero is a real measured value, not an absent score.
+        assertEquals(0.0, resolveTodayEffort(liveTodayStrain = 0.0, storedStrain = null)!!, 0.0)
+        // No live or stored value remains absent.
+        assertNull(resolveTodayEffort(liveTodayStrain = null, storedStrain = null))
+    }
+
     private fun appleDay(day: String, weightKg: Double?) =
         AppleDaily(deviceId = "apple-health", day = day, weightKg = weightKg)
 

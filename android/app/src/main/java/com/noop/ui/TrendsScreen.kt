@@ -203,15 +203,15 @@ fun TrendsScreen(vm: AppViewModel, onOpenSleep: () -> Unit = {}) {
             }
         }
 
-        // --- Week in review , the Charge / Effort / Rest trio in NOOP's pip language (PipBar +
-        // CountUpText), mirroring the iOS TrendsView.weekInReview card. White count-up numbers over
-        // segmented count-up bars; self-hides when none of the three carry a window mean. ---
+        // --- Averages over the selected range: Charge / Effort / Rest in NOOP's pip language
+        // (PipBar + CountUpText). Self-hides when none of the three carry a window mean. ---
         item {
             WeekInReviewCard(
                 charge = recovery,
                 effort = strain,
                 rest = rest,
                 effortScale = effortScale,
+                rangeLabel = range.subtitle,
                 modifier = Modifier.staggeredAppear(index = 2),
             )
         }
@@ -261,7 +261,7 @@ fun TrendsScreen(vm: AppViewModel, onOpenSleep: () -> Unit = {}) {
 
         // --- Small multiples , HRV / Resting HR / Effort. HRV/RHR are Charge sub-signals → the green
         // card world (each line keeps its metric hue); Effort is the WHOOP blue strain world. ---
-        // No trailing window label , the range bar's overline already states it.
+        // Each card reports its effective range, including automatic widening.
         item {
             Column(
                 modifier = Modifier.staggeredAppear(index = 5),
@@ -447,6 +447,7 @@ private fun WeekInReviewCard(
     effort: ResolvedMetric,
     rest: ResolvedMetric,
     effortScale: EffortScale,
+    rangeLabel: String,
     modifier: Modifier = Modifier,
 ) {
     val chargeAvg = charge.values.averageOrNull()
@@ -456,7 +457,7 @@ private fun WeekInReviewCard(
 
     NoopCard(modifier = modifier, tint = Palette.chargeColor) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            SectionHeader(tr("Week in review"), overline = tr("Charge · Effort · Rest"))
+            SectionHeader(tr("Averages for selected range"), overline = rangeLabel)
             if (chargeAvg != null) {
                 PipScoreRow(
                     label = tr("Charge"), value = chargeAvg, range = 0f..100f,
@@ -663,7 +664,7 @@ private fun windowPoints(
 private fun caption(count: Int, eff: TrendsRange, selected: TrendsRange): String {
     val unit = if (count == 1) tr("reading") else tr("readings")
     return if (eff != selected) {
-        "$count $unit · ${tr("sparse , widened to")} ${eff.longName}"
+        "$count $unit · ${tr("Sparse · widened to")} ${eff.longName}"
     } else {
         "$count $unit · ${selected.longName}"
     }
@@ -859,7 +860,7 @@ private fun MetricTrendCard(
     val avg = resolved.values.averageOrNull()
     ChartCard(
         title = title,
-        subtitle = null,
+    subtitle = resolved.caption,
         trailing = avg?.let { fmt(it) },
         color = color,
         tint = tint,
@@ -931,9 +932,9 @@ private fun RecoveryHistoryCard(days: List<DailyMetric>, range: TrendsRange) {
         days.takeLast(span).mapNotNull { it.recovery }
     }
     val title = if (range == TrendsRange.All && days.size > 365) {
-        tr("Charge , all history")
+        tr("Charge · all history")
     } else {
-        tr("Charge , past year")
+        tr("Charge · past year")
     }
 
     NoopCard(tint = Palette.chargeColor) {
@@ -1020,7 +1021,7 @@ private fun EmptyTrends() {
 
 // MARK: - Small numeric helpers
 
-private const val EM_DASH = ","
+private const val EM_DASH = "—"
 
 private fun List<Double>.averageOrNull(): Double? =
     if (isEmpty()) null else sum() / size

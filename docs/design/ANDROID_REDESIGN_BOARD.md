@@ -797,6 +797,15 @@ Source de textes existants à réutiliser : `ScoreState.noteText`-like (`ScoreSt
 - Le programme de sommeil hebdomadaire affiche le coucher conseillé selon les réveils, les jours actifs et exceptions déjà persistés, ainsi que le mode partagé « Atteindre mon besoin / Améliorer mon sommeil » (+60 min de temps au lit). Les recommandations restent consultatives; une route `sleep_planner` dédiée n'est pas livrée.
 - Aucun écran n'a été inspecté sur le téléphone. Installation, données réelles, navigation, synchronisation et TalkBack restent à valider sur appareil.
 
+### Patch candidat après v8.2.19, non publié
+
+Branche locale `fix/android-redesign-quality`. Les éléments suivants sont des corrections préparées, pas encore validées par CI ni incluses dans une release :
+
+- Today Effort partage désormais une seule règle entre l'anneau et la tuile; les tests couvrent la valeur live, la valeur persistée, le zéro réel et l'absence.
+- Le héros Sommeil suit le jour sélectionné; l'absence ne devient pas zéro; le Rest des tuiles utilise le composite commun, avec provenance résolue et date indépendante du fuseau.
+- Tendances utilise un tiret pour l'absence, nomme la plage des moyennes correctement et donne à chaque graphe sa fenêtre effective lorsqu'elle s'élargit.
+- Suite à faire : CI complète, build signé, puis mise à jour du `versionName` et du `versionCode` avant toute publication. L'installation et le rendu Compose restent à contrôler sur téléphone.
+
 ### 9.2 Composants et interfaces UI (petits fichiers, sous `android/app/src/main/java/com/noop/ui/`)
 
 Extraire du code existant, **un composant = un fichier**, pas de logique dans `TodayScreen.kt` (5 981 lignes) ni `SettingsScreen.kt` (2 792).

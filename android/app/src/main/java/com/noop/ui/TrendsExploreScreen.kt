@@ -865,9 +865,9 @@ private fun rangeCaption(
     effectiveRange: ExploreRange,
     fellBack: Boolean,
 ): String {
-    if (series.isEmpty()) return ","
+    if (series.isEmpty()) return "—"
     val n = windowed.size
     val unit = if (n == 1) tr("reading") else tr("readings")
-    return if (fellBack) "$n $unit · ${tr("sparse , widened to")} ${effectiveRange.windowName}"
+    return if (fellBack) "$n $unit · ${tr("Sparse · widened to")} ${effectiveRange.windowName}"
     else "$n $unit · ${range.windowName}"
 }

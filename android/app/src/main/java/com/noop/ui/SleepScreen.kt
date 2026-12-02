@@ -98,7 +98,6 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
-import java.util.TimeZone
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -228,15 +227,20 @@ fun SleepScreen(
     }
 
     // Export-verbatim sleep figures (sleep_performance / consistency / need / debt) — the
-    // headline tiles prefer them over the on-device approximations. Keyed on `days` so a
-    // fresh import (which always rewrites dailyMetric too) reloads; metricSeries has no Flow.
+    // Imported sleep figures are read from the selected source union; the performance series is
+    // resolved across the active strap and canonical source. Keyed on days and strap id because
+    // metricSeries has no Flow.
     var imported by remember { mutableStateOf(ImportedSleepSeries()) }
-    LaunchedEffect(days) {
+    LaunchedEffect(days, vm.activeStrapId) {
         suspend fun load(key: String) = runCatching {
             vm.repo.metricSeries("my-whoop", key, "0000-00-00", "9999-99-99")
         }.getOrDefault(emptyList()).associate { it.day to it.value }
+        val performanceResolution = runCatching {
+            vm.repo.resolvedSeries("sleep_performance", "my-whoop", "0000-00-00", "9999-99-99", vm.activeStrapId)
+        }.getOrNull()
         imported = ImportedSleepSeries(
-            performance = load("sleep_performance"),
+            performance = performanceResolution?.values?.associate { it.first to it.second } ?: emptyMap(),
+            performanceSourceByDay = performanceResolution?.points?.associate { it.day to it.source } ?: emptyMap(),
             consistency = load("sleep_consistency"),
             needMin = load("sleep_need_min"),
             debtMin = load("sleep_debt_min"),
@@ -492,10 +496,15 @@ fun SleepScreen(
                 // Score/source summary leads the content, right after the night/date controls and
                 // before the stage chart + naps.
                 summary = {
+                    // Bound to the SELECTED night's day (never full-history latest) and to the same
+                    // resolved Rest source (imported WHOOP figure, else the on-device composite).
+                    val restState = resolveRestHero(days, imported, night?.dayKey)
                     RestHero(
-                        score = (model ?: tilesModel)?.performance?.latest,
-                        asleepMin = model?.stages?.asleep,
-                        source = restHeroSource(imported, days),
+                        score = restState.score,
+                        asleepMin = model?.stages?.asleep?.takeIf { it > 0.0 },
+                        source = restState.sourceLabel?.let { tr(it) },
+                        overline = sleepNightLabel(nightOffset),
+                        offset = nightOffset,
                     )
                     if (nightOffset == 0) TonightPlanCard(vm, onManageWake = onOpenSleepPlanner)
                 },
@@ -645,9 +654,9 @@ private fun SleepUndoBanner(session: SleepSession, onUndo: () -> Unit) {
 // MARK: - Sleep performance score
 
 @Composable
-private fun RestHero(score: Double?, asleepMin: Double?, source: String) {
+private fun RestHero(score: Double?, asleepMin: Double?, source: String?, overline: String, offset: Int) {
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-        SectionHeader(tr("Sleep performance"), overline = tr("Last night"), trailing = tr("Rest"))
+        SectionHeader(tr("Sleep performance"), overline = overline, trailing = tr("Rest"))
         NoopCard(tint = Palette.restColor) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -672,16 +681,24 @@ private fun RestHero(score: Double?, asleepMin: Double?, source: String) {
                         verticalArrangement = Arrangement.spacedBy(Metrics.space4),
                         modifier = Modifier.padding(vertical = Metrics.space16),
                     ) {
-                        CountUpText(
-                            value = asleepMin ?: 0.0,
-                            format = { durationText(it) },
-                            style = NoopType.number(46f),
-                            color = Palette.restBright,
+                        if (asleepMin != null) {
+                            CountUpText(
+                                value = asleepMin,
+                                format = { durationText(it) },
+                                style = NoopType.number(46f),
+                                color = Palette.restBright,
+                            )
+                        } else {
+                            // No asleep duration for this night: an honest dash, never a fake "0m".
+                            Text("—", style = NoopType.number(46f), color = Palette.textTertiary)
+                        }
+                        Text(
+                            if (offset == 0) tr("asleep last night") else tr("asleep that night"),
+                            style = NoopType.subhead, color = Palette.textSecondary,
                         )
-                        Text(tr("asleep last night"), style = NoopType.subhead, color = Palette.textSecondary)
                     }
                 }
-                SourceBadge(text = source, tint = Palette.restColor)
+                if (source != null) SourceBadge(text = source, tint = Palette.restColor)
             }
         }
     }
@@ -712,15 +729,37 @@ private fun sleepScoreWord(score: Double): String = when {
     else -> tr("Optimal")
 }
 
+/** The selected night's Rest value and its resolved source label. */
+internal data class RestHeroState(val score: Double?, val sourceLabel: String?)
+
 /**
- * Whether the night's sleep-performance score is WHOOP's own imported figure or NOOP's on-device
- * approximation — so the hero is honest about provenance, like Today's badges. Mirrors the macOS
- * SleepView.sleepScoreSource.
+ * Rest score for the SELECTED night's day [day] (never the full-history latest): the repository's
+ * resolved per-day figure wins, else the on-device composite from that day's persisted totals (the same
+ * RestScorer.restFromDaily the Rest detail graph uses). No score → no source claimed. The
+ * duration/need ratio is deliberately NOT used here, so it can't be mislabelled as on-device Rest.
  */
-private fun restHeroSource(imported: ImportedSleepSeries, days: List<DailyMetric>): String {
-    val lastDay = days.lastOrNull()?.day
-    return if (lastDay != null && imported.performance[lastDay] != null) tr("Whoop") else tr("On-device")
+internal fun resolveRestHero(days: List<DailyMetric>, imported: ImportedSleepSeries, day: String?): RestHeroState {
+    if (day == null) return RestHeroState(null, null)
+    imported.performance[day]?.let { score ->
+        val source = imported.performanceSourceByDay[day]
+        val label = if (source?.endsWith("-noop") == true) "On-device" else "Whoop"
+        return RestHeroState(score, label)
+    }
+    val composite = days.lastOrNull { it.day == day }
+        ?.let { com.noop.analytics.RestScorer.restFromDaily(it) }
+        ?.takeIf { it in 0.0..100.0 }
+    return if (composite != null) RestHeroState(composite, "On-device") else RestHeroState(null, null)
 }
+
+/** "Last night" only for the newest night; older selections are labelled by distance. */
+internal fun sleepNightLabelKey(offset: Int): String = when (offset) {
+    0 -> "Last night"
+    1 -> "1 night ago"
+    else -> "$offset nights ago"
+}
+
+private fun sleepNightLabel(offset: Int): String =
+    if (offset <= 1) tr(sleepNightLabelKey(offset)) else "$offset ${tr("nights ago")}"
 
 // MARK: - 1. HERO — stage breakdown for the navigated night
 
@@ -1752,11 +1791,7 @@ private fun NightNavHeader(
         )
     }
 
-    val nightLabel = when (offset) {
-        0 -> tr("Last night")
-        1 -> tr("1 night ago")
-        else -> "$offset ${tr("nights ago")}"
-    }
+    val nightLabel = sleepNightLabel(offset)
     val blockShape = RoundedCornerShape(Metrics.cornerSm)
     val clockParts = clock?.split(" · ", limit = 2)
     val dateLabel = clockParts?.getOrNull(0)
@@ -1909,7 +1944,7 @@ private fun MetricGrid(m: SleepModel, onMetricClick: (String) -> Unit = {}) {
                 mod, tr("Rest"),
                 value = pctValue(m.performance.latest),
                 caption = vsTypical(m.performance.latest, m.performance.typical, "%"),
-                accent = m.performance.latest?.let { Palette.recoveryColor(it) } ?: Palette.textPrimary,
+                accent = if (m.performance.latest != null) Palette.restColor else Palette.textPrimary,
                 spark = m.performance.series, sparkColor = Palette.restColor,
                 onClick = { onMetricClick("performance") },
             )
@@ -2498,9 +2533,10 @@ internal data class Metric(
     val series: List<Double>,
 )
 
-/** Export-verbatim per-day sleep figures (metricSeries keys mirroring macOS WhoopImporter). */
+/** Per-day sleep figures from imported series and the repository's resolved Rest source. */
 internal data class ImportedSleepSeries(
     val performance: Map<String, Double> = emptyMap(), // sleep_performance, 0–100
+    val performanceSourceByDay: Map<String, String> = emptyMap(),
     val consistency: Map<String, Double> = emptyMap(), // sleep_consistency, 0–100
     val needMin: Map<String, Double> = emptyMap(),     // sleep_need_min, minutes
     val debtMin: Map<String, Double> = emptyMap(),     // sleep_debt_min, minutes
@@ -2879,9 +2915,8 @@ internal fun buildSleepModel(
     // is `metric { … }` over repo.days. Where the WHOOP export carried the figure verbatim
     // (metricSeries), it wins per day; the on-device recomputation is the APPROXIMATE fallback.
     val performance = metric(days) { d ->
-        imported.performance[d.day]   // WHOOP's own 0–100 figure wins per day
-            ?: d.totalSleepMin?.takeIf { it > 0.0 && needMin > 0.0 }
-                ?.let { minOf(100.0, it / needMin * 100.0) }   // APPROXIMATE fallback
+        imported.performance[d.day]   // The repository-resolved Rest value wins per day
+            ?: com.noop.analytics.RestScorer.restFromDaily(d)
     }
     val efficiency = metric(days) { d ->
         d.efficiency?.let { if (it <= 1.0) it * 100.0 else it }
@@ -3142,12 +3177,13 @@ private fun List<Double>.averageOrNull(): Double? =
 private fun clockLabel(latest: DailyMetric, session: SleepSession?): String {
     if (session != null) return sessionClockLabel(session)
     // Fall back to the daily metric's day string (YYYY-MM-DD), formatted to "EEE d MMM".
-    val dateFmt = SimpleDateFormat("EEE d MMM", Locale.US)
-    return runCatching {
-        val parser = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
-        parser.parse(latest.day)?.let { dateFmt.format(it) }
-    }.getOrNull() ?: latest.day
+    // Pure calendar-date formatting (no instant, no timezone) so negative-UTC zones can't shift the day.
+    return dayStringLabel(latest.day)
 }
+
+internal fun dayStringLabel(day: String): String =
+    runCatching { LocalDate.parse(day).format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.US)) }
+        .getOrDefault(day)
 
 /** "Wed 4 Jun · 22:50–06:48" — the night-nav header's date · onset–wake line. (#160) */
 private fun sessionClockLabel(session: SleepSession): String =

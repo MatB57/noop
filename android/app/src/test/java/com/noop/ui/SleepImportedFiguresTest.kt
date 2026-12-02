@@ -10,8 +10,8 @@ import org.junit.Test
  * Pins the Sleep screen's prefer-imported logic: where the WHOOP export carried a figure
  * verbatim (sleep_performance / sleep_consistency / sleep_need_min / sleep_debt_min in
  * metricSeries), the headline tiles must pass it through unscaled; days the export does
- * not cover keep the on-device APPROXIMATE fallback so sparklines stay continuous across
- * the import horizon.
+ * not cover use the shared RestScorer composite where the daily row contains enough inputs,
+ * and otherwise stay absent.
  */
 class SleepImportedFiguresTest {
 
@@ -45,13 +45,12 @@ class SleepImportedFiguresTest {
     }
 
     @Test
-    fun uncoveredDaysFallBackToApproximation() {
-        // Imported covers only day 1; day 2 (the latest) must use the on-device fallback
-        // (asleep / personal need, capped 100; need = max(450, mean asleep) = 450 here).
+    fun uncoveredDaysUseSharedRestComposite() {
+        // Imported covers only day 1; day 2 (the latest) uses the shared Rest detail composite.
         val days = listOf(day("2026-06-01", 420.0), day("2026-06-02", 410.0))
         val imported = ImportedSleepSeries(performance = mapOf("2026-06-01" to 85.0))
         val m = buildSleepModel(days, session = null, imported = imported)!!
-        assertEquals(410.0 / 450.0 * 100.0, m.performance.latest!!, 1e-9)
+        assertEquals(com.noop.analytics.RestScorer.restFromDaily(days.last())!!, m.performance.latest!!, 1e-9)
         // …and the imported day still carries the verbatim figure inside the series.
         assertEquals(85.0, m.performance.series.first(), 1e-9)
     }
@@ -133,5 +132,52 @@ class SleepImportedFiguresTest {
         assertEquals(latestView.typicalTotalMin, browsedView.typicalTotalMin)
         // The HERO does follow the browsed night — its stages come from the selected day's row.
         assertNotEquals(latestView.stages, browsedView.stages)
+    }
+
+    @Test
+    fun restHeroUsesSelectedNightNotLatest() {
+        val days = listOf(day("2026-06-01", 420.0), day("2026-06-02", 410.0))
+        val imported = ImportedSleepSeries(performance = mapOf("2026-06-01" to 70.0, "2026-06-02" to 90.0))
+        val sel = resolveRestHero(days, imported, "2026-06-01")
+        assertEquals(70.0, sel.score!!, 1e-9)
+        assertEquals("Whoop", sel.sourceLabel)
+    }
+
+    @Test
+    fun restHeroNoScoreClaimsNoSource() {
+        val days = listOf(DailyMetric(deviceId = "my-whoop", day = "2026-06-01", totalSleepMin = 400.0))
+        val r = resolveRestHero(days, ImportedSleepSeries(), "2026-06-01")
+        assertEquals(null, r.score)
+        assertEquals(null, r.sourceLabel)
+        assertEquals(null, resolveRestHero(days, ImportedSleepSeries(), null).score)
+    }
+
+    @Test
+    fun restHeroReportsComputedSourceAsOnDevice() {
+        val imported = ImportedSleepSeries(
+            performance = mapOf("2026-06-01" to 72.0),
+            performanceSourceByDay = mapOf("2026-06-01" to "whoop-123-noop"),
+        )
+        val state = resolveRestHero(emptyList(), imported, "2026-06-01")
+        assertEquals(72.0, state.score!!, 1e-9)
+        assertEquals("On-device", state.sourceLabel)
+    }
+
+    @Test
+    fun nightLabelOnlyLastNightAtOffsetZero() {
+        assertEquals("Last night", sleepNightLabelKey(0))
+        assertEquals("1 night ago", sleepNightLabelKey(1))
+        assertEquals("3 nights ago", sleepNightLabelKey(3))
+    }
+
+    @Test
+    fun dayStringLabelIsTimezoneIndependent() {
+        val prev = java.util.TimeZone.getDefault()
+        try {
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("America/Los_Angeles"))
+            assertEquals("Mon 1 Jun", dayStringLabel("2026-06-01"))
+        } finally {
+            java.util.TimeZone.setDefault(prev)
+        }
     }
 }

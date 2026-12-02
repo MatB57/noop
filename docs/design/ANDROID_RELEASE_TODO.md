@@ -6,6 +6,17 @@ Les écrans doivent rester natifs en Jetpack Compose. Le but est de reprendre la
 
 ## État connu
 
+### Patch candidat après v8.2.19, non publié
+
+Branche de travail : `fix/android-redesign-quality`. Les changements ci-dessous sont présents localement, mais n'ont pas encore passé la CI et ne sont pas dans une APK publiée.
+
+- [x] Effort : anneau et tuile Today utilisent la même valeur résolue; `0` reste distinct d'une absence. Tests JVM ciblés ajoutés.
+- [x] Sommeil : le score du héros suit la nuit sélectionnée; une durée absente reste « — »; les nuits historiques sont nommées correctement; la date de repli ne dépend plus du fuseau; les tuiles utilisent le composite Rest commun et la couleur Rest.
+- [x] Tendances : les valeurs absentes s'affichent avec un tiret; les moyennes portent le nom de leur plage; chaque graphe indique sa fenêtre réellement affichée, y compris quand elle est élargie; traductions françaises ajoutées.
+- [ ] Faire passer les tests unitaires et instrumentés Android, puis le build signé via GitHub Actions.
+- [ ] Si la CI réussit, préparer `versionName 8.2.20` et `versionCode 279`, vérifier le certificat, puis publier l'APK.
+- [ ] Installer et relire les écrans sur téléphone. Aucun téléphone ni SDK Android n'est actuellement exposé dans cet environnement; cette validation reste ouverte.
+
 - **v8.2.17 / versionCode 276 publiée :** PR #17 est fusionnée dans `main` par `462f2237586aed0feaa2c963cfb1581ba8e0d1c2`. L'APK signée est publiée et marquée latest : [release](https://github.com/MatB57/noop/releases/tag/v8.2.17) · [télécharger l'APK](https://github.com/MatB57/noop/releases/download/v8.2.17/NOOP-v8.2.17.apk).
 
 - **v8.2.18 / versionCode 277 publiée :** PR #19 est fusionnée par `88d7ab84e867e6a488381878f5fcde007fd8c738`. Le workflow [46772563796](https://github.com/MatB57/noop/actions/runs/46772563796) a passé tests unitaires, instrumentation API 35, build signé, contrôle de version et continuité du certificat. APK : [télécharger v8.2.18](https://github.com/MatB57/noop/releases/download/v8.2.18/NOOP-v8.2.18.apk). L'installation sur téléphone et la validation visuelle restent à faire.

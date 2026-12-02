@@ -1285,8 +1285,7 @@ fun TodayScreen(
         // day, so this can't resurrect a stale day, it only stops the gauge dropping below what's earned.
         item {
         val todayEffort = if (selectedDayOffset == 0) {
-            val live = liveTodayStrain; val stored = displayMetric?.strain
-            if (live != null && stored != null) maxOf(live, stored) else (live ?: stored)
+            resolveTodayEffort(liveTodayStrain, displayMetric?.strain)
         } else null
         if (todayEffort != null && todayEffort < 1.0) {
             Row(
@@ -1362,6 +1361,7 @@ fun TodayScreen(
                 stepActivityClassForDay = stepActivityClassForDay,
                 stepsEstimateCaption = stepsEstimateCaption(profileStore),
                 restScore = restScoreForDay,
+                liveTodayStrain = if (selectedDayOffset == 0) liveTodayStrain else null,
                 restSpark = restCompositeSpark,
                 enabledMetrics = enabledKeyMetrics,
                 isToday = selectedDayOffset == 0,
@@ -2355,11 +2355,7 @@ private fun ScoreHeroRow(
     onOpenWorkouts: () -> Unit = {},
 ) {
     val recovery = day?.recovery
-    val strain = run {
-        val live = liveTodayStrain
-        val stored = day?.strain
-        if (live != null && stored != null) maxOf(live, stored) else live ?: stored
-    }
+    val strain = resolveTodayEffort(liveTodayStrain, day?.strain)
     val effortOutOf = if (effortScale == EffortScale.WHOOP) 21.0 else 100.0
     val effortValue = strain?.let { UnitFormatter.effortValue(it, effortScale) } ?: 0.0
     val animateScores = recovery != null || strain != null || restScore != null || lastScoredCharge != null
@@ -4060,6 +4056,12 @@ internal fun provenanceLabelTint(label: String): Color = when (label) {
 // field-by-field merge winner per WhoopRepository.mergeDaily. The pure `dayOwnerSource` /
 // `provenanceBadgeLabel` By-Day mappers are kept (Intelligence/Trends + tests still use that vocabulary).
 
+/** Resolve Today Effort for both the hero ring and metric tile. Null stays distinct from a real zero. */
+internal fun resolveTodayEffort(liveTodayStrain: Double?, storedStrain: Double?): Double? = when {
+    liveTodayStrain != null && storedStrain != null -> maxOf(liveTodayStrain, storedStrain)
+    else -> liveTodayStrain ?: storedStrain
+}
+
 /**
  * The full 14-day metric grid, mirroring the macOS LazyVGrid order:
  * Charge, Effort, Rest, HRV, Resting HR, Blood Oxygen, Respiratory,
@@ -4087,6 +4089,7 @@ private fun MetricGrid(
     // persisted calibration the estimate used; defaults to a bare "est." for callers that don't supply it.
     stepsEstimateCaption: String = "est.",
     restScore: Double? = null,
+    liveTodayStrain: Double? = null,
     // The Rest tile's sparkline: the trailing-window Rest composite (0–100, `sleep_performance`), so the
     // mini-graph tracks the Rest SCORE rather than raw sleep minutes (#614 follow-up). Other tiles still
     // read their series off `w` (the DailyMetric windows).
@@ -4118,13 +4121,16 @@ private fun MetricGrid(
                 frac = v?.let { (it / 100.0).coerceIn(0.0, 1.0) },
             )
         },
-        KeyMetric.EFFORT to KeyTileData(
-            label = tr("Strain"),
-            value = d?.strain?.let { UnitFormatter.effortDisplay(it, effortScale) } ?: NO_DATA,
-            unit = if (d?.strain != null) "%" else "",
-            tint = d?.strain?.let { Palette.effortTint(it / StrainScorer.maxStrain) } ?: Palette.effortColor,
-            frac = d?.strain?.let { (it / 100.0).coerceIn(0.0, 1.0) },
-        ),
+        KeyMetric.EFFORT to run {
+            val strain = resolveTodayEffort(liveTodayStrain, d?.strain)
+            KeyTileData(
+                label = tr("Strain"),
+                value = strain?.let { UnitFormatter.effortDisplay(it, effortScale) } ?: NO_DATA,
+                unit = if (strain != null) "%" else "",
+                tint = strain?.let { Palette.effortTint(it / StrainScorer.maxStrain) } ?: Palette.effortColor,
+                frac = strain?.let { (it / 100.0).coerceIn(0.0, 1.0) },
+            )
+        },
         KeyMetric.REST to KeyTileData(
             label = tr("Rest"),
             value = restScore?.let { "${it.roundToInt()}" } ?: NO_DATA,
