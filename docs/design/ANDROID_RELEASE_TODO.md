@@ -10,6 +10,8 @@ Les écrans doivent rester natifs en Jetpack Compose. Le but est de reprendre la
 
 Branche de travail : `fix/android-redesign-quality`. Les changements ci-dessous sont présents localement, mais n'ont pas encore passé la CI et ne sont pas dans une APK publiée.
 
+La PR #25 est ouverte en brouillon. Aucun check Android n'est apparu pour son commit; `workflow_dispatch` sur Android CI renvoie HTTP 422 « Actions has been disabled », alors que l'API du dépôt indique les Actions activées et que le workflow est actif. Il faut rétablir le déclenchement GitHub Actions avant de pouvoir valider cette candidate.
+
 - [x] Effort : anneau et tuile Today utilisent la même valeur résolue; `0` reste distinct d'une absence. Tests JVM ciblés ajoutés.
 - [x] Sommeil : le score du héros suit la nuit sélectionnée; une durée absente reste « — »; les nuits historiques sont nommées correctement; la date de repli ne dépend plus du fuseau; les tuiles utilisent le composite Rest commun et la couleur Rest.
 - [x] Tendances : les valeurs absentes s'affichent avec un tiret; les moyennes portent le nom de leur plage; chaque graphe indique sa fenêtre réellement affichée, y compris quand elle est élargie; traductions françaises ajoutées.
