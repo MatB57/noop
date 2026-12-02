@@ -59,7 +59,7 @@ fun SmartAlarmScreen(vm: AppViewModel) {
     val targetMinutes by vm.phoneAlarmTargetMinutes.collectAsStateWithLifecycle()
     val windowMinutes by vm.phoneAlarmWindowMinutes.collectAsStateWithLifecycle()
     val buzzWhoop4 by vm.buzzWhoop4Enabled.collectAsStateWithLifecycle()
-    // #536: the hint adapts to bond state — the strap can only be armed when a WHOOP 4.0 is connected.
+    // #536: the hint names the device generation, but never treats a saved request as confirmation.
     val liveState = vm.live.collectAsStateWithLifecycle().value
     val bonded = liveState.bonded
     // #821: the strap-buzz row was hardcoded to "WHOOP 4", which reads wrong on a connected 5/MG (issue
@@ -151,16 +151,13 @@ fun SmartAlarmScreen(vm: AppViewModel) {
                 }
             }
 
-            // #536: companion strap-buzz, always visible so it's discoverable. Arms the strap's own firmware
-            // alarm at the earliest wake time, so the strap buzzes first and the OS alarm backs it up.
+            // #536: companion strap-buzz, always visible so it's discoverable. Saves the setting and
+            // attempts to reconcile the strap's firmware alarm when connected; the app cannot confirm arming.
             // #821: label + copy name the CONNECTED strap generation (strapName), not a hardcoded "WHOOP 4".
             RowDividerLocal()
             ToggleRowLocal(
                 label = "Buzz $strapName",
-                help = if (bonded)
-                    "Also arms your $strapName to buzz at your earliest wake time, so the strap wakes you first and the phone alarm is the guaranteed backup."
-                else
-                    tr("Connect your strap to use this. It arms the strap to buzz at your earliest wake time as a gentler first wake-up."),
+                help = tr("Your phone wake time is saved. NOOP tries to send the strap alarm when connected, but can't confirm that it is armed. Keep a backup phone alarm."),
                 checked = buzzWhoop4,
                 onChange = { vm.setBuzzWhoop4Enabled(it) },
             )
@@ -185,8 +182,9 @@ fun SmartAlarmScreen(vm: AppViewModel) {
 }
 
 /**
- * The strap's standalone silent wake-alarm (#766, moved from AutomationsScreen). Arms the strap's own
- * firmware alarm at the chosen time/weekdays over BLE, so it buzzes even if NOOP is closed. Reuses the
+ * The strap's standalone silent wake-alarm (#766, moved from AutomationsScreen). Saves a requested
+ * firmware alarm time/weekdays and asks the BLE layer to send it; NOOP cannot confirm that it is armed.
+ * Reuses the
  * shared [AlarmWeekdayPicker] / [AlarmDayOverridePicker] from AutomationsScreen (same behaviour, just a
  * new home). Functions are untouched: it drives the same `viewModel.setSmartAlarm*` calls as before.
  */
@@ -198,8 +196,8 @@ private fun StrapAlarmCard(vm: AppViewModel) {
     val alarmWeekdays by vm.smartAlarmWeekdays.collectAsStateWithLifecycle()
     val alarmDayOverrides by vm.smartAlarmDayOverrides.collectAsStateWithLifecycle()
     val live = vm.live.collectAsStateWithLifecycle().value
-    // The firmware alarm is EXPERIMENTAL on a WHOOP 5/MG: it only arms when Experimental probes are on,
-    // otherwise enabling it silently arms nothing (#111), so the UI says so instead of promising a wake.
+    // Firmware alarm commands are EXPERIMENTAL on a WHOOP 5/MG. Without Experimental probes the BLE
+    // layer does not send the command (#111), so the UI must not imply that enabling it arms anything.
     val experimentalOn = PuffinExperiment.from(context).isEnabled
 
     NoopCard(padding = 20.dp, tint = if (smartAlarm) Palette.accent else null) {
@@ -217,7 +215,7 @@ private fun StrapAlarmCard(vm: AppViewModel) {
             // 4.0 path experimental. The 5/MG Experimental-gate branch below is deliberately untouched.
             ToggleRowLocal(
                 label = tr("Wake me with a strap buzz"),
-                help = "Arms the strap to buzz at your wake time, even if NOOP is closed. Sends the exact alarm command the official app sends, confirmed buzzing on a real WHOOP 4.0 (community wire capture + on-device test, #535). Keep a backup alarm for anything you truly can't miss.",
+                help = tr("Saves your wake time and tries to send it to the strap's own alarm while connected. The command matches the official app's and was confirmed buzzing on a real WHOOP 4.0 (community wire capture + on-device test, #535), but NOOP can't confirm the strap is armed right now. Keep a backup alarm for anything you truly can't miss."),
                 checked = smartAlarm,
                 onChange = { vm.setSmartAlarmEnabled(it) },
             )
@@ -253,14 +251,14 @@ private fun StrapAlarmCard(vm: AppViewModel) {
                         style = NoopType.footnote, color = Palette.statusWarning,
                     )
                 } else if (live.whoop5Detected) {
-                    // 5/MG with Experimental ON: the strap IS armed (experimental rev-4 payload) but a
+                    // 5/MG with Experimental ON: NOOP attempts the experimental rev-4 payload, but a
                     // strap-driven wake has NEVER been captured on 5/MG, so the "confirmed on 4.0" copy must
                     // NOT show here (#864 honesty). Byte-identical wording to the Swift SmartAlarmView twin.
                     Text(
                         if (live.bonded)
-                            tr("Armed on the strap itself with the experimental 5/MG command. A strap-driven wake is still unconfirmed on 5/MG on our side (confirmed only on WHOOP 4.0), so keep a backup alarm for anything you truly can't miss.")
+                            tr("Your schedule is saved and NOOP tries to send the experimental 5/MG command while connected, but arming isn't confirmed and a strap-driven wake is still unconfirmed on 5/MG (confirmed only on WHOOP 4.0). Keep a backup alarm for anything you truly can't miss.")
                         else
-                            tr("Connect your strap to arm this; it's set on the strap's own firmware alarm. Confirmed working on WHOOP 4.0; still experimental on 5.0 and MG. Keep a backup alarm for anything you truly can't miss."),
+                            tr("Your schedule is saved; NOOP can only try to send it to the strap while connected, and can't confirm it's armed. Confirmed buzzing on WHOOP 4.0; still experimental on 5.0 and MG. Keep a backup alarm for anything you truly can't miss."),
                         style = NoopType.footnote, color = Palette.textTertiary,
                     )
                 } else {
@@ -268,9 +266,9 @@ private fun StrapAlarmCard(vm: AppViewModel) {
                         if (live.bonded)
                             // Truth-sync (#535): confirmed buzzing on a real WHOOP 4.0; byte-identical
                             // wording to the Swift SmartAlarmView.
-                            "Armed on the strap itself, so it can buzz at your wake time even if your phone is asleep or NOOP is closed. Sends the exact alarm command the official app sends, confirmed buzzing on a real WHOOP 4.0 (community wire capture + on-device test, #535). Keep a backup alarm for anything you truly can't miss."
+                            tr("Your schedule is saved and NOOP tries to send it to the strap while connected. The command matches the official app's and was confirmed buzzing on a real WHOOP 4.0 (community wire capture + on-device test, #535), but NOOP can't confirm the strap is armed right now. Keep a backup alarm for anything you truly can't miss.")
                         else
-                            tr("Connect your strap to arm this; it's set on the strap's own firmware alarm. Confirmed working on WHOOP 4.0; still experimental on 5.0 and MG. Keep a backup alarm for anything you truly can't miss."),
+                            tr("Your schedule is saved; NOOP can only try to send it to the strap while connected, and can't confirm it's armed. Confirmed buzzing on WHOOP 4.0; still experimental on 5.0 and MG. Keep a backup alarm for anything you truly can't miss."),
                         style = NoopType.footnote, color = Palette.textTertiary,
                     )
                 }

@@ -136,7 +136,7 @@ fun HealthScreen(
 
     LazyScreenScaffold(
         title = tr("Health Monitor"),
-        subtitle = tr("Live vitals, streamed from the strap."),
+        subtitle = tr("Daily vital signs and health history."),
         leading = {
             IconButton(onClick = onClose) {
                 Icon(Icons.Filled.Close, contentDescription = tr("Close"), tint = Palette.textSecondary)
@@ -466,8 +466,8 @@ private fun SkinTempSuiteSection(
 // "CONTRIBUTORS" — the signals that drive recovery (HRV / Resting HR / Sleep / Respiratory), each as a
 // labelled progress bar in the shared stage/zone bar style (inset track, round-capped metric-hue fill,
 // right-aligned read-out). Per the Titanium & Gold recovery detail, HRV + Resting HR read on the gold
-// recovery world and Sleep + Respiratory on the blue sleep world. A SOLID/CALIBRATING pill states data
-// confidence. Fractions are presentation-only normalisations of today's row to typical adult spans —
+// recovery world and Sleep + Respiratory on the blue sleep world. No data-confidence pill (none is
+// backed by real data). Fractions are presentation-only normalisations of today's row to typical adult spans —
 // no scoring change. Mirrors the Today RecoveryContributorsSection so the two screens read identically.
 
 @Composable
@@ -478,18 +478,10 @@ private fun HealthContributorsSection(day: DailyMetric?) {
     val resp = day?.respRateBpm
     if (hrv == null && rhr == null && sleepMin == null && resp == null) return
 
-    // SOLID once recovery has been scored from these signals; CALIBRATING while the baseline seeds.
-    val solid = day?.recovery != null
+    // No SOLID/CALIBRATING pill: DailyMetric exposes no per-signal confidence, and a non-null recovery
+    // score does not prove each contributor's baseline is established. Missing signals already show "—".
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(modifier = Modifier.weight(1f)) {
-                SectionHeader(tr("Contributors"), overline = tr("Recovery"))
-            }
-            StatePill(
-                title = if (solid) tr("SOLID") else tr("CALIBRATING"),
-                tone = if (solid) StrandTone.Accent else StrandTone.Neutral,
-            )
-        }
+        SectionHeader(tr("Contributors"), overline = tr("Recovery"))
         NoopCard {
             Column(verticalArrangement = Arrangement.spacedBy(Metrics.space16)) {
                 // Recovery-world tints, matched to HealthView.swift's RecoveryContributorsSection (NO gold):
