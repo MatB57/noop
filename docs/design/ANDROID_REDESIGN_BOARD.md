@@ -801,11 +801,13 @@ Source de textes existants à réutiliser : `ScoreState.noteText`-like (`ScoreSt
 
 Branche locale `fix/android-redesign-quality`. Les éléments suivants sont des corrections préparées, pas encore validées par CI ni incluses dans une release :
 
-La PR #25 est en brouillon. GitHub n'a pas créé de checks Android pour son commit; le lancement manuel échoue en HTTP 422 « Actions has been disabled », malgré un statut d'Actions activées côté API. La validation et la release attendent le rétablissement des workflows.
+La PR #25 est en brouillon et pointe maintenant sur f9aa6f2. GitHub n'a pas créé de checks Android pour son commit; le lancement manuel échoue en HTTP 422 « Actions has been disabled », malgré un statut d'Actions activées côté API. La validation et la release attendent le rétablissement des workflows.
 
 - Today Effort partage désormais une seule règle entre l'anneau et la tuile; les tests couvrent la valeur live, la valeur persistée, le zéro réel et l'absence.
 - Le héros Sommeil suit le jour sélectionné; l'absence ne devient pas zéro; le Rest des tuiles utilise le composite commun, avec provenance résolue et date indépendante du fuseau.
 - Tendances utilise un tiret pour l'absence, nomme la plage des moyennes correctement et donne à chaque graphe sa fenêtre effective lorsqu'elle s'élargit.
+- Santé retire la pastille de confiance non prouvée et n'attribue plus toutes les données au bracelet.
+- Alarmes : le texte indique une demande d'envoi, jamais un armement confirmé; l'alarme du téléphone reste le secours.
 - Suite à faire : CI complète, build signé, puis mise à jour du `versionName` et du `versionCode` avant toute publication. L'installation et le rendu Compose restent à contrôler sur téléphone.
 
 ### 9.2 Composants et interfaces UI (petits fichiers, sous `android/app/src/main/java/com/noop/ui/`)
