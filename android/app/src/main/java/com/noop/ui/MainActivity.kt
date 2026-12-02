@@ -402,6 +402,16 @@ object NoopPrefs {
     const val KEY_SMART_ALARM = "noop.smartAlarmEnabled"
     const val KEY_SMART_ALARM_MINUTES = "noop.smartAlarmMinutes"
 
+    /** Whether the bedtime planner adds one hour to time in bed (not to measured sleep need). */
+    const val KEY_SLEEP_PLAN_IMPROVE_SLEEP = "noop.sleepPlanImproveSleep"
+
+    fun sleepPlanImproveSleep(context: Context): Boolean =
+        of(context).getBoolean(KEY_SLEEP_PLAN_IMPROVE_SLEEP, false)
+
+    fun setSleepPlanImproveSleep(context: Context, enabled: Boolean) {
+        of(context).edit().putBoolean(KEY_SLEEP_PLAN_IMPROVE_SLEEP, enabled).apply()
+    }
+
     fun smartAlarmEnabled(context: Context): Boolean =
         of(context).getBoolean(KEY_SMART_ALARM, false)
 

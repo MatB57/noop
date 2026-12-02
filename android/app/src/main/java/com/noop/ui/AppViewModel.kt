@@ -427,6 +427,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // the default time. Declared above init for the same #84 reason. Empty = no overrides (pre-#554).
     private val _smartAlarmDayOverrides = MutableStateFlow(NoopPrefs.smartAlarmDayOverrides(appContext))
     val smartAlarmDayOverrides: StateFlow<Map<Int, Int>> = _smartAlarmDayOverrides.asStateFlow()
+    private val _sleepPlanImproveSleep = MutableStateFlow(NoopPrefs.sleepPlanImproveSleep(appContext))
+    val sleepPlanImproveSleep: StateFlow<Boolean> = _sleepPlanImproveSleep.asStateFlow()
 
     // HR-zone haptic coaching (persisted; zone-based, mirrors macOS AppModel.coachZone). Buzzes when you
     // climb into the top zone (ease off) and — if the recovery buzz is on — when you drop back to Zone 1.
@@ -1849,6 +1851,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _smartAlarmDayOverrides.value = next
         NoopPrefs.setSmartAlarmDayOverrides(appContext, next)
         reconcileStrapAlarm()
+    }
+
+    /** Persist the shared bedtime-planning goal used by Tonight and the weekly sleep plan. */
+    fun setSleepPlanImproveSleep(enabled: Boolean) {
+        _sleepPlanImproveSleep.value = enabled
+        NoopPrefs.setSleepPlanImproveSleep(appContext, enabled)
     }
 
     // --- PHONE smart alarm (#207). The setters persist + (re)arm the GUARANTEED OS alarm via

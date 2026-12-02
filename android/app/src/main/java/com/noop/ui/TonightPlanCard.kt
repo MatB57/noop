@@ -19,7 +19,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +31,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.semantics.Role
 import com.noop.ble.PuffinExperiment
 import com.noop.data.DailyMetric
+import java.text.DateFormatSymbols
+import java.util.Calendar
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -51,7 +52,7 @@ internal fun TonightPlanCard(vm: AppViewModel, onManageWake: () -> Unit) {
     val context = LocalContext.current
     val experimentalOn = remember(context) { PuffinExperiment.from(context).isEnabled }
     var importedNeedMinutes by remember { mutableStateOf<Double?>(null) }
-    var improveSleep by rememberSaveable { mutableStateOf(false) }
+    val improveSleep by vm.sleepPlanImproveSleep.collectAsStateWithLifecycle()
 
     LaunchedEffect(days, vm.activeStrapId) {
         importedNeedMinutes = runCatching {
@@ -72,11 +73,11 @@ internal fun TonightPlanCard(vm: AppViewModel, onManageWake: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 TonightGoalChip(
                     title = tr("Reach my need"), selected = !improveSleep,
-                    modifier = Modifier.weight(1f), onClick = { improveSleep = false },
+                    modifier = Modifier.weight(1f), onClick = { vm.setSleepPlanImproveSleep(false) },
                 )
                 TonightGoalChip(
                     title = tr("Improve sleep +60 min"), selected = improveSleep,
-                    modifier = Modifier.weight(1f), onClick = { improveSleep = true },
+                    modifier = Modifier.weight(1f), onClick = { vm.setSleepPlanImproveSleep(true) },
                 )
             }
             if (bedtime != null) {
@@ -161,6 +162,97 @@ internal fun TonightPlanCard(vm: AppViewModel, onManageWake: () -> Unit) {
     }
 }
 
+/** Weekly advisory bedtimes derived from the existing strap wake schedule; bedtime is never armed. */
+@Composable
+internal fun WeeklySleepPlanCard(vm: AppViewModel) {
+    val days by vm.recentDays.collectAsStateWithLifecycle()
+    val improveSleep by vm.sleepPlanImproveSleep.collectAsStateWithLifecycle()
+    val smartAlarm by vm.smartAlarmEnabled.collectAsStateWithLifecycle()
+    val defaultWake by vm.smartAlarmMinutes.collectAsStateWithLifecycle()
+    val weekdays by vm.smartAlarmWeekdays.collectAsStateWithLifecycle()
+    val overrides by vm.smartAlarmDayOverrides.collectAsStateWithLifecycle()
+    var importedNeedMinutes by remember { mutableStateOf<Double?>(null) }
+
+    LaunchedEffect(days, vm.activeStrapId) {
+        importedNeedMinutes = runCatching {
+            vm.repo.resolvedSeries(
+                "sleep_need_min", "my-whoop", "0000-00-00", "9999-99-99", vm.activeStrapId,
+            ).values.lastOrNull()?.second
+        }.getOrNull()?.takeIf { it > 0.0 }
+    }
+
+    val fallbackNeed = remember(days) { fallbackSleepNeedMinutes(days) }
+    val needMinutes = importedNeedMinutes ?: fallbackNeed
+    val symbols = remember { DateFormatSymbols.getInstance(Locale.getDefault()).shortWeekdays }
+    val weekOrder = listOf(
+        Calendar.MONDAY, Calendar.TUESDAY, Calendar.WEDNESDAY, Calendar.THURSDAY,
+        Calendar.FRIDAY, Calendar.SATURDAY, Calendar.SUNDAY,
+    )
+
+    NoopCard(padding = 20.dp, tint = Palette.restColor) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            SectionHeader(tr("Weekly sleep plan"), overline = tr("Sleep"), trailing = tr("Suggested"))
+            Text(
+                tr("Bedtimes use your saved strap wake schedule. They are suggestions only; NOOP does not schedule a bedtime alarm.") +
+                    " " + tr("Adjust days and times in the card above."),
+                style = NoopType.footnote,
+                color = Palette.textTertiary,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                TonightGoalChip(
+                    title = tr("Reach my need"), selected = !improveSleep,
+                    modifier = Modifier.weight(1f), onClick = { vm.setSleepPlanImproveSleep(false) },
+                )
+                TonightGoalChip(
+                    title = tr("Improve sleep +60 min"), selected = improveSleep,
+                    modifier = Modifier.weight(1f), onClick = { vm.setSleepPlanImproveSleep(true) },
+                )
+            }
+            weekOrder.forEach { dow ->
+                val wake = effectiveSleepPlanWakeMinutes(dow, defaultWake, weekdays, overrides)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Palette.surfaceRaised)
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        symbols.getOrNull(dow).orEmpty().ifBlank { dow.toString() }
+                            .replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() },
+                        style = NoopType.body,
+                        color = if (wake == null) Palette.textTertiary else Palette.textPrimary,
+                    )
+                    val bedtime = wake?.let { suggestedSleepBedtimeMinutes(it, needMinutes, improveSleep) }
+                    val times = when {
+                        wake == null -> tr("Off")
+                        bedtime == null -> "${tr("Bedtime unavailable")}  ·  ${formatClock(wake)}"
+                        else -> "${formatClock(bedtime)}  →  ${formatClock(wake)}"
+                    }
+                    Text(
+                        times,
+                        style = NoopType.metricInline,
+                        color = if (wake == null) Palette.textTertiary else Palette.textPrimary,
+                        textAlign = TextAlign.End,
+                    )
+                }
+            }
+            Text(
+                when {
+                    !smartAlarm -> tr("The strap wake-alarm is off. These times are only a preview of its saved schedule.")
+                    importedNeedMinutes != null -> tr("Bedtime and wake time. Based on recorded sleep need.")
+                    fallbackNeed != null -> tr("Bedtime and wake time. Sleep duration is an estimate of your need.")
+                    else -> tr("Wake times are shown, but bedtime is unavailable until sleep history is recorded.")
+                },
+                style = NoopType.caption,
+                color = Palette.textTertiary,
+            )
+        }
+    }
+}
+
 @Composable
 private fun TonightGoalChip(title: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Text(
@@ -193,6 +285,28 @@ internal fun fallbackSleepNeedMinutes(days: List<DailyMetric>): Double? {
         .take(7)
         .toList()
     return values.takeIf { it.isNotEmpty() }?.average()?.coerceAtLeast(450.0)
+}
+
+/** Effective saved strap wake time for a calendar weekday. Empty weekday selection means every day. */
+internal fun effectiveSleepPlanWakeMinutes(
+    dayOfWeek: Int,
+    defaultWakeMinutes: Int,
+    enabledWeekdays: Set<Int>,
+    overrides: Map<Int, Int>,
+): Int? {
+    if (dayOfWeek !in 1..7 || (enabledWeekdays.isNotEmpty() && dayOfWeek !in enabledWeekdays)) return null
+    return (overrides[dayOfWeek] ?: defaultWakeMinutes).coerceIn(0, 24 * 60 - 1)
+}
+
+/** Suggested bedtime, wrapping over midnight. The improvement goal adds time in bed, not sleep need. */
+internal fun suggestedSleepBedtimeMinutes(
+    wakeMinutes: Int,
+    needMinutes: Double?,
+    improveSleep: Boolean,
+): Int? {
+    if (needMinutes == null || !needMinutes.isFinite() || needMinutes <= 0.0) return null
+    val target = needMinutes + if (improveSleep) 60.0 else 0.0
+    return Math.floorMod(wakeMinutes.coerceIn(0, 24 * 60 - 1) - target.roundToInt(), 24 * 60)
 }
 
 private fun formatClock(minutes: Int): String {
