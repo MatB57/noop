@@ -1,4 +1,4 @@
-# NOOP Android - acceptation après livraison v8.2.18
+# NOOP Android - acceptation après livraison v8.2.19
 
 Cette liste suit les validations encore ouvertes après la publication Android. Elle sert de suivi partagé pour l'installation et l'acceptation sur appareil. La référence fonctionnelle est [`ANDROID_REDESIGN_BOARD.md`](ANDROID_REDESIGN_BOARD.md); la direction approuvée est un fond presque noir, un accent jaune chaud, des anneaux de scores bien visibles et les quatre onglets Android existants : Accueil, Tendances, Sommeil et Plus.
 
@@ -9,6 +9,8 @@ Les écrans doivent rester natifs en Jetpack Compose. Le but est de reprendre la
 - **v8.2.17 / versionCode 276 publiée :** PR #17 est fusionnée dans `main` par `462f2237586aed0feaa2c963cfb1581ba8e0d1c2`. L'APK signée est publiée et marquée latest : [release](https://github.com/MatB57/noop/releases/tag/v8.2.17) · [télécharger l'APK](https://github.com/MatB57/noop/releases/download/v8.2.17/NOOP-v8.2.17.apk).
 
 - **v8.2.18 / versionCode 277 publiée :** PR #19 est fusionnée par `88d7ab84e867e6a488381878f5fcde007fd8c738`. Le workflow [46772563796](https://github.com/MatB57/noop/actions/runs/46772563796) a passé tests unitaires, instrumentation API 35, build signé, contrôle de version et continuité du certificat. APK : [télécharger v8.2.18](https://github.com/MatB57/noop/releases/download/v8.2.18/NOOP-v8.2.18.apk). L'installation sur téléphone et la validation visuelle restent à faire.
+
+- **v8.2.19 / versionCode 278 publiée :** PR #22 est fusionnée dans `main` par `fe110e5eccda6910370e87add7085af0dff38c22`. La CI PR [46776571566](https://github.com/MatB57/noop/actions/runs/46776571566) a passé le build, les tests unitaires et l'instrumentation API 35. Le job Android du run de release [46777439819](https://github.com/MatB57/noop/actions/runs/46777439819) a aussi passé tests, build signé, contrôle de version et continuité du certificat; son job de publication est resté en attente après la désactivation des Actions du dépôt. L'APK de cet artefact vérifié a été publiée manuellement et marquée latest : [télécharger v8.2.19](https://github.com/MatB57/noop/releases/download/v8.2.19/NOOP-v8.2.19.apk). Installation sur téléphone et rendu réel restent à vérifier.
 
 - [x] La structure principale conserve les quatre onglets Android.
 - [x] L'accueil a été réorganisé autour de la date, du statut des données, des scores et des accès quotidiens.
@@ -110,7 +112,8 @@ Les écrans doivent rester natifs en Jetpack Compose. Le but est de reprendre la
 
 ## P2 - Décision de périmètre, à ne pas présenter comme déjà livré
 
-- [ ] Planificateur « Atteindre mon besoin / Améliorer mon sommeil » : besoin unique, marge d'environ une heure pour l'objectif d'amélioration, calcul d'heure de coucher, jours de semaine et états honnêtes de l'alarme de bracelet.
+- [x] Carte « Ce soir » et programme hebdomadaire consultatif : choix « Atteindre mon besoin / Améliorer mon sommeil », +60 min de temps au lit, coucher dérivé des réveils hebdomadaires et exceptions déjà enregistrées, états honnêtes de l'alarme du bracelet. Livré en v8.2.19; aucun coucher n'est programmé comme alarme.
+- [ ] Le planificateur reste intégré à Alarmes; un écran dédié `sleep_planner` et un fournisseur de besoin unique ne sont pas livrés.
 - [ ] Confirmer que les capacités de réveil sur bracelet sont bien testées sur les modèles pris en charge; ne pas annoncer une alarme confirmée sur 5/MG sans preuve matérielle.
 - [ ] Vérifier si la synchronisation automatique hors de l'application est réellement assurée par Android dans les conditions d'économie d'énergie et après redémarrage.
 - [ ] Ajouter ou actualiser la documentation utilisateur : connexion, synchronisation, sauvegarde, limites des scores et procédure de mise à jour.
