@@ -172,7 +172,7 @@ Règles :
 | `settings/about` | P | `settings` | À implémenter | À propos, Soutien (`support`). |
 | `devices` | P | origine | Existant | Propriétaire unique de la sangle. |
 | `smart_alarm` | P | origine | Existant | « Alarmes ». Propriétaire des réglages d'alarme. |
-| `sleep_planner` | P | `sleep` (ou `today`) | **À implémenter** | Planificateur de ce soir (§6). |
+| `sleep_planner` | P | `sleep` (ou `today`) | **Écran dédié non livré** | Le calcul « Ce soir » est sur Accueil/Sommeil et la prévision hebdomadaire est dans Alarmes depuis v8.2.19. Ne pas annoncer de route dédiée. |
 | `backup_sync` | P | `settings/data` | Existant | **Propriétaire unique** de l'import/restauration `.noopbak`. |
 | `data_sources` | P | `settings/data` ou `more` | Existant | Imports de fichiers sources + partage FC. Plus de bloc `.noopbak`. |
 | `stress` | P | origine | Existant (X local) | |
@@ -757,7 +757,7 @@ Source de textes existants à réutiliser : `ScoreState.noteText`-like (`ScoreSt
 | P1 | **Navigation** | Quatre onglets, écrans enfants, retour, Plus et réglages | X commun ajouté aux enfants qui utilisent les scaffolds standards par PR #19; tabs racines et headers explicites préservés. CI passée. Les piles et deep-links ne sont pas encore parcourus sur appareil. | Validation appareil |
 | P1 | **FC 24 h** | Fenêtres, axe temporel, trous, sélection | Implémenté et couvert par tests ciblés; rendu et TalkBack non inspectés. | Validation visuelle |
 | P2 | **États des scores** | Zéro, absence, calibration et report | Les états principaux sont distingués dans l'accueil; les valeurs de la base de l'utilisateur doivent confirmer le cas Rest/Effort signalé. | Données appareil |
-| P2 | **Planificateur** | Besoin enregistré ou estimation explicitement nommée, +60 min de temps au lit pour « Améliorer », calcul d'heure de coucher et accès aux alarmes existantes. | Carte « Ce soir » livrée en v8.2.17 sur Accueil et Sommeil. Elle reste consultative; le toggle contrôle l'alarme de sangle existante et ne prétend pas recevoir d'accusé. Le programme hebdomadaire reste dans Alarmes. CI passée; test utilisateur sur téléphone restant. | Données de besoin réelles, états d'alarme et rendu à vérifier sur téléphone |
+| P2 | **Planificateur** | Besoin enregistré ou estimation explicitement nommée, +60 min de temps au lit pour « Améliorer », calcul d'heure de coucher et accès aux alarmes existantes. | Carte « Ce soir » sur Accueil/Sommeil et prévision hebdomadaire dans Alarmes livrées en v8.2.19. Le plan hebdomadaire réutilise les jours et exceptions de réveil stockés; aucun coucher n'est programmé comme alarme. CI passée et APK publiée; écran dédié `sleep_planner` non livré. | Données de besoin réelles, états d'alarme et rendu à vérifier sur téléphone |
 | P3 | **Heures/fuseau** | Heure locale appareil et diagnostic de la nuit de Dubaï | Fuseau et offset affichés pour chaque borne; cause de l'intervalle observé non prouvée sans données source. | Données appareil |
 | P3 | **Séances et Santé** | Hiérarchie, détails, provenance et états sans données | Retouches natives intégrées; revue statique disponible, parcours et rendu réels non inspectés. | Validation appareil |
 | P4 | **Polish** | Tailles, contraste, grande police, accessibilité | Revue statique des défauts majeurs faite; tailles, contraste et TalkBack restent à mesurer. | Validation visuelle |
@@ -788,6 +788,14 @@ Source de textes existants à réutiliser : `ScoreState.noteText`-like (`ScoreSt
 - La release workflow `46772563796` a réussi : tests unitaires, instrumentation API 35, build fullRelease, progression du `versionCode`, continuité du certificat et publication. Apple a été ignoré comme prévu.
 - La release [`v8.2.18`](https://github.com/MatB57/noop/releases/tag/v8.2.18) (`versionName 8.2.18`, `versionCode 277`) est publiée et contient [l'APK Android](https://github.com/MatB57/noop/releases/download/v8.2.18/NOOP-v8.2.18.apk).
 - Aucun rendu UI n'a été inspecté sur le téléphone. La découverte T3 ne voit actuellement ni SDK Android local ni appareil connecté; l'installation, la conservation des données, les piles de navigation réelles, la sync et TalkBack restent à valider.
+
+### 9.1.4 Livraison v8.2.19 vérifiée le 2026-12-02
+
+- PR #22 est fusionnée dans `main` par `fe110e5eccda6910370e87add7085af0dff38c22`. L'Android CI [46776571566](https://github.com/MatB57/noop/actions/runs/46776571566) a passé le build, les tests unitaires et les tests instrumentés sur API 35.
+- Le job Android du workflow de release [46777439819](https://github.com/MatB57/noop/actions/runs/46777439819) a passé les tests, l'instrumentation, le build fullRelease signé, le contrôle de `versionName`/`versionCode` et la continuité du certificat. Le job GitHub de publication est resté en file d'attente et l'API a ensuite refusé le lancement de workflows car les Actions du dépôt étaient désactivées.
+- L'artefact `NOOP-v8.2.19.apk` (19 442 237 octets, SHA-256 `32fbb2b5c577d036996dd8cba030aec610673a063f730c74f4f31ba57234cdac`) issu de ce job vérifié a été publié manuellement comme release latest : [`v8.2.19`](https://github.com/MatB57/noop/releases/tag/v8.2.19) · [APK Android](https://github.com/MatB57/noop/releases/download/v8.2.19/NOOP-v8.2.19.apk).
+- Le programme de sommeil hebdomadaire affiche le coucher conseillé selon les réveils, les jours actifs et exceptions déjà persistés, ainsi que le mode partagé « Atteindre mon besoin / Améliorer mon sommeil » (+60 min de temps au lit). Les recommandations restent consultatives; une route `sleep_planner` dédiée n'est pas livrée.
+- Aucun écran n'a été inspecté sur le téléphone. Installation, données réelles, navigation, synchronisation et TalkBack restent à valider sur appareil.
 
 ### 9.2 Composants et interfaces UI (petits fichiers, sous `android/app/src/main/java/com/noop/ui/`)
 
