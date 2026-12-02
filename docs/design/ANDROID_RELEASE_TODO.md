@@ -8,19 +8,21 @@ Les écrans doivent rester natifs en Jetpack Compose. Le but est de reprendre la
 
 ### Patch candidat après v8.2.19, non publié
 
-Branche de travail : `fix/android-redesign-quality`. Les changements ci-dessous sont présents localement, mais n'ont pas encore passé la CI et ne sont pas dans une APK publiée.
+Branche de travail : `fix/android-redesign-quality`, commit `328c82c` poussé sur la PR brouillon #25. Les changements ci-dessous ne sont pas encore validés par CI et ne sont pas dans une APK publiée.
 
 La PR #25 est ouverte en brouillon et inclut aussi les corrections Santé et Alarmes listées ci-dessous. Aucun check Android n'est apparu pour son commit; `workflow_dispatch` sur Android CI renvoie HTTP 422 « Actions has been disabled », alors que l'API du dépôt indique les Actions activées et que le workflow est actif. Le dépôt implicite de gh résout ParthJadhav/noop; le dispatch a aussi été tenté explicitement sur MatB57/noop et renvoie la même erreur. Vérifier [les réglages Actions du dépôt](https://github.com/MatB57/noop/settings/actions), puis relancer les checks avant de valider la candidate.
 
 - [x] Effort : anneau et tuile Today utilisent la même valeur résolue; `0` reste distinct d'une absence. Tests JVM ciblés ajoutés.
 - [x] Sommeil : le score du héros suit la nuit sélectionnée; une durée absente reste « — »; les nuits historiques sont nommées correctement; la date de repli ne dépend plus du fuseau; les tuiles utilisent le composite Rest commun et la couleur Rest.
-- [x] Tendances : les valeurs absentes s'affichent avec un tiret; les moyennes portent le nom de leur plage; chaque graphe indique sa fenêtre réellement affichée, y compris quand elle est élargie; traductions françaises ajoutées.
+- [x] Tendances : les valeurs absentes s'affichent avec un tiret; les moyennes portent le nom de leur plage; chaque graphe indique sa fenêtre réellement affichée, y compris quand elle est élargie; une série Sleep Performance sur sept nuits garde les nuits manquantes vides.
 - [x] Santé : retrait de la pastille SOLID/CALIBRATING non justifiée et sous-titre qui ne présume plus une source bracelet unique.
 - [x] Alarmes : textes du réveil sur bracelet précisent que l'heure est enregistrée, l'envoi est tenté quand la connexion le permet et l'armement n'est pas confirmé.
-- [x] Navigation : libellés des quatre onglets en 12 sp; le deep link Tendances utilise un X sur sa route enfant, sans X sur l'onglet racine.
-- [x] Sommeil : barres de répartition des stades sur deux lignes avec piste hachurée.
+- [x] Navigation : libellés des quatre onglets en 12 sp; le deep link Tendances utilise un X sur sa route enfant; sélectionner un onglet revient à sa racine au lieu de restaurer un ancien écran enfant.
+- [x] Sommeil : barres de répartition des stades sur deux lignes avec piste hachurée, petites proportions fidèles et ordre stable Réveil, Léger, Profond, REM.
+- [x] Charge : le badge CALIBRATING exige au moins une nuit avec HRV valide; l'absence de données seule ne suffit pas. Le badge SOLID exige un score du jour affiché.
+- [x] Réglages : liens Notifications et Sources de données ajoutés; la catégorie ouverte survit à la recréation; le recalibrage Charge est dans Avancé.
 - [x] Thème clair : `textTertiary` corrigé pour atteindre 4,54:1 minimum sur les surfaces neutres claires.
-- [ ] Faire passer les tests unitaires et instrumentés Android, puis le build signé via GitHub Actions.
+- [ ] Faire passer les tests unitaires et instrumentés Android, puis le build signé via GitHub Actions. La PR ne rapporte aucun check; le dispatch renvoie HTTP 422 « Actions has been disabled » malgré `enabled: true` et le workflow `active` dans l'API GitHub.
 - [ ] Si la CI réussit, préparer `versionName 8.2.20` et `versionCode 279`, vérifier le certificat, puis publier l'APK.
 - [ ] Installer et relire les écrans sur téléphone. Aucun téléphone ni SDK Android n'est actuellement exposé dans cet environnement; cette validation reste ouverte.
 
