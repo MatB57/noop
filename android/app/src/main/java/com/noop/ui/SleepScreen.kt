@@ -10,7 +10,10 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,11 +23,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bedtime
@@ -56,6 +61,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -72,6 +78,8 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -771,6 +779,7 @@ private fun Hero(
     summary: @Composable () -> Unit = {},
     sleepMark: @Composable () -> Unit = {},
 ) {
+    var selectedStage by remember(nightOffset) { mutableStateOf<String?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
         NightNavHeader(nightOffset, lastIndex, clock, onNavigate, session, onUpdateTimes, onDeleteSession, onAddNap, onPickNightDate, editsMainBlockOnly)
         sleepMark()
@@ -807,7 +816,7 @@ private fun Hero(
                 trailing = durationText(s.asleep),
                 tint = Palette.restColor,
                 footer = {
-                    StageBreakdownRows(s, display.realSegments)
+                    StageBreakdownRows(s, display.realSegments, selectedStage)
                 },
             ) {
                 // True per-epoch segments are shown only when persisted; totals alone have no timeline.
@@ -820,17 +829,20 @@ private fun Hero(
                             stages = segments,
                             onsetTs = sleepWindow?.onsetTs,
                             wakeTs = sleepWindow?.wakeTs,
+                            selectedStage = selectedStage,
                         )
                         // Movement trace for the same single block as the hypnogram. (#407)
                         MotionStrip(motionEpochs)
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            StageLegend(tr("REM"), Palette.sleepREM)
-                            StageLegend(tr("Deep"), Palette.sleepDeep)
-                            StageLegend(tr("Light"), Palette.sleepLight)
-                            StageLegend(tr("Awake"), Palette.sleepAwake)
+                            StageFilterChip(tr("All stages"), selectedStage == null, null) { selectedStage = null }
+                            StageFilterChip(tr("REM"), selectedStage == "rem", Palette.sleepREM) { selectedStage = "rem" }
+                            StageFilterChip(tr("Deep"), selectedStage == "deep", Palette.sleepDeep) { selectedStage = "deep" }
+                            StageFilterChip(tr("Light"), selectedStage == "light", Palette.sleepLight) { selectedStage = "light" }
+                            StageFilterChip(tr("Awake"), selectedStage == "awake", Palette.sleepAwake) { selectedStage = "awake" }
                         }
                     }
                 } else {
@@ -1153,15 +1165,15 @@ private fun NapRow(
  * or a proportional bar over a hatched track when only totals are available.
  */
 @Composable
-private fun StageBreakdownRows(s: Stages, timeline: List<Pair<String, Float>>?) {
+private fun StageBreakdownRows(s: Stages, timeline: List<Pair<String, Float>>?, selectedStage: String?) {
     val fromTimeline = timeline?.let(::stagesFromSegments)
     val values = fromTimeline ?: s
     val usableTimeline = timeline.takeIf { fromTimeline != null }
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.space12)) {
-        StageBreakdownRow(tr("REM"), values.rem, values.total, Palette.sleepREM, "rem", usableTimeline)
-        StageBreakdownRow(tr("Deep"), values.deep, values.total, Palette.sleepDeep, "deep", usableTimeline)
-        StageBreakdownRow(tr("Light"), values.light, values.total, Palette.sleepLight, "light", usableTimeline)
-        StageBreakdownRow(tr("Awake"), values.awake, values.total, Palette.sleepAwake, "awake", usableTimeline)
+        StageBreakdownRow(tr("REM"), values.rem, values.total, Palette.sleepREM, "rem", usableTimeline, selectedStage)
+        StageBreakdownRow(tr("Deep"), values.deep, values.total, Palette.sleepDeep, "deep", usableTimeline, selectedStage)
+        StageBreakdownRow(tr("Light"), values.light, values.total, Palette.sleepLight, "light", usableTimeline, selectedStage)
+        StageBreakdownRow(tr("Awake"), values.awake, values.total, Palette.sleepAwake, "awake", usableTimeline, selectedStage)
     }
 }
 
@@ -1176,6 +1188,7 @@ private fun StageBreakdownRow(
     color: Color,
     stageKey: String,
     timeline: List<Pair<String, Float>>?,
+    selectedStage: String?,
 ) {
     val fraction = if (total > 0.0) (minutes / total).coerceIn(0.0, 1.0) else 0.0
     val percent = (fraction * 100.0).roundToInt()
@@ -1186,6 +1199,7 @@ private fun StageBreakdownRow(
         verticalArrangement = Arrangement.spacedBy(Metrics.space6),
         modifier = Modifier
             .fillMaxWidth()
+            .alpha(if (selectedStage == null || selectedStage == stageKey) 1f else 0.38f)
             .semantics {
                 contentDescription =
                     "$stage: ${durationText(minutes)}, $percent ${tr("percent of the night")}"
@@ -1277,6 +1291,7 @@ private fun HypnogramWithAxis(
     stages: List<Pair<String, Float>>,
     onsetTs: Long?,
     wakeTs: Long?,
+    selectedStage: String?,
 ) {
     val showsAxis = onsetTs != null && wakeTs != null
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.space6)) {
@@ -1294,7 +1309,12 @@ private fun HypnogramWithAxis(
             var x = 0f
             stages.forEachIndexed { i, (name, _) ->
                 val segW = if (i == stages.lastIndex) w - x else w * (weights[i] / total)
-                if (segW > 0f) drawRect(stageColorFor(name), Offset(x, 0f), Size(segW, h))
+                val color = if (selectedStage == null || stageMatches(name, selectedStage)) {
+                    stageColorFor(name)
+                } else {
+                    Palette.surfaceInset
+                }
+                if (segW > 0f) drawRect(color, Offset(x, 0f), Size(segW, h))
                 x += segW
             }
 
@@ -1413,6 +1433,11 @@ private fun stageColorFor(name: String): Color = when (name.trim().lowercase()) 
     "light" -> Palette.sleepLight
     "awake", "wake" -> Palette.sleepAwake
     else -> Palette.sleepLight
+}
+
+private fun stageMatches(name: String, selected: String): Boolean = when (selected) {
+    "awake" -> name.equals("awake", ignoreCase = true) || name.equals("wake", ignoreCase = true)
+    else -> name.equals(selected, ignoreCase = true)
 }
 
 /**
@@ -1925,19 +1950,27 @@ private fun NightNavHeader(
 }
 
 @Composable
-private fun StageLegend(label: String, color: Color) {
+private fun StageFilterChip(label: String, isSelected: Boolean, color: Color?, onClick: () -> Unit) {
     Row(
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .clip(CircleShape)
+            .background(if (isSelected) Palette.accent.copy(alpha = 0.16f) else Palette.surfaceRaised)
+            .clickable(role = Role.RadioButton, onClick = onClick)
+            .semantics { selected = isSelected }
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(Metrics.space6),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .height(Metrics.legendSwatch)
-                .width(Metrics.legendSwatch)
-                .clip(RoundedCornerShape(Metrics.cornerXs))
-                .background(color),
-        )
-        Text(label, style = NoopType.footnote, color = Palette.textTertiary)
+        if (color != null) {
+            Box(
+                modifier = Modifier
+                    .size(Metrics.legendSwatch)
+                    .clip(RoundedCornerShape(Metrics.cornerXs))
+                    .background(color),
+            )
+        }
+        Text(label, style = NoopType.footnote, color = if (isSelected) Palette.accent else Palette.textSecondary, maxLines = 1)
     }
 }
 

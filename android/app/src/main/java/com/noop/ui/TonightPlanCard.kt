@@ -88,8 +88,9 @@ internal fun TonightPlanCard(vm: AppViewModel, onManageWake: () -> Unit) {
         }.getOrNull()?.takeIf { it > 0.0 }
     }
 
-    val fallbackNeed = remember(days) { fallbackSleepNeedMinutes(days) }
-    val needMinutes = importedNeedMinutes ?: fallbackNeed
+    // Do not turn sleep duration into a precise sleep-need target. Without a recorded need value,
+    // show the missing-data state and keep the wake plan editable.
+    val needMinutes = importedNeedMinutes
     val planMinutes = needMinutes?.let { it + if (improveSleep) 60.0 else 0.0 }
     val (clock, canScheduleExact) = rememberSleepPlanClock(vm)
     val now = clock.toLocalDateTime()
@@ -261,8 +262,7 @@ internal fun TonightPlanCard(vm: AppViewModel, onManageWake: () -> Unit) {
             Text(
                 text = when {
                     importedNeedMinutes != null -> tr("Based on your recorded sleep need. This is a suggestion, not a guarantee.")
-                    fallbackNeed != null -> tr("Estimated from your recent sleep. This is a suggestion, not a guarantee. The estimate has a minimum of 7 h 30 min.")
-                    else -> tr("Sleep need unavailable. Add sleep history to see a bedtime suggestion.")
+                    else -> tr("Sleep need unavailable. Import a recorded sleep need to see a bedtime suggestion.")
                 },
                 style = NoopType.footnote,
                 color = Palette.textTertiary,
@@ -389,8 +389,7 @@ internal fun WeeklySleepPlanCard(vm: AppViewModel) {
         }.getOrNull()?.takeIf { it > 0.0 }
     }
 
-    val fallbackNeed = remember(days) { fallbackSleepNeedMinutes(days) }
-    val needMinutes = importedNeedMinutes ?: fallbackNeed
+    val needMinutes = importedNeedMinutes
     val symbols = remember { DateFormatSymbols.getInstance(Locale.getDefault()).shortWeekdays }
     val weekOrder = listOf(
         Calendar.MONDAY, Calendar.TUESDAY, Calendar.WEDNESDAY, Calendar.THURSDAY,
@@ -452,8 +451,7 @@ internal fun WeeklySleepPlanCard(vm: AppViewModel) {
                 when {
                     !smartAlarm -> tr("The bracelet wake schedule is off. This is a preview of the saved schedule. Tonight’s plan uses the phone wake target.")
                     importedNeedMinutes != null -> tr("Bedtime and wake time. Based on recorded sleep need.")
-                    fallbackNeed != null -> tr("Bedtime and wake time. Sleep duration is an estimate of your need, with a minimum of 7 h 30 min.")
-                    else -> tr("Wake times are shown, but bedtime is unavailable until sleep history is recorded.")
+                    else -> tr("Wake times are shown, but bedtime is unavailable without a recorded sleep need.")
                 },
                 style = NoopType.caption,
                 color = Palette.textTertiary,
@@ -588,14 +586,6 @@ private fun nextSleepPlanWake(
 
 private fun showSleepPlanChanged(context: Context) {
     Toast.makeText(context, tr("The plan changed. Open the editor again to save your change."), Toast.LENGTH_SHORT).show()
-}
-
-internal fun fallbackSleepNeedMinutes(days: List<DailyMetric>): Double? {
-    val values = days.asReversed().asSequence()
-        .mapNotNull { it.totalSleepMin?.takeIf { minutes -> minutes > 0.0 } }
-        .take(7)
-        .toList()
-    return values.takeIf { it.isNotEmpty() }?.average()?.coerceAtLeast(450.0)
 }
 
 /** Effective saved strap wake time for a calendar weekday. Empty weekday selection means every day. */

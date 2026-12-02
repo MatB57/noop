@@ -996,14 +996,17 @@ fun TodayScreen(
         // Human date line under the title — "Friday, 3 July" (weekday + day + month), NOT a numeric date.
         // Dated by the row ACTUALLY on screen (selectedDayKey follows the resolver at offset 0), matching
         // the iOS `dateLine` (EEEE, d MMMM). Mirrors iOS's date-under-title block.
-        val humanDate = run {
+        val dateForHeader = run {
             val keyDate = runCatching { LocalDate.parse(selectedDayKey) }.getOrNull() ?: selectedDay
-            keyDate.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault()))
+            keyDate
         }
+        val humanDate = dateForHeader.format(DateTimeFormatter.ofPattern("EEE, d MMM", Locale.getDefault()))
+        val accessibleDate = dateForHeader.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault()))
         Box(modifier = Modifier.fillMaxWidth().staggeredAppear(0)) {
             LiquidTodayHeader(
                 dayTitle = dayTitle,
                 humanDate = humanDate,
+                accessibleDate = accessibleDate,
                 selectedDay = selectedDay,
                 batteryPct = if (liveSnap.connected) liveSnap.batteryPct else null,
                 onPickDay = { offset -> selectedDayOffset = offset },
@@ -2076,6 +2079,7 @@ private fun freshnessTimestamp(epochSec: Long): String =
 private fun LiquidTodayHeader(
     dayTitle: String,
     humanDate: String,
+    accessibleDate: String,
     selectedDay: LocalDate,
     batteryPct: Double?,
     onPickDay: (Int) -> Unit,
@@ -2153,7 +2157,7 @@ private fun LiquidTodayHeader(
                         onClick = { showPicker = true },
                     )
                     .padding(horizontal = 10.dp, vertical = 7.dp)
-                    .semantics { contentDescription = "$dayTitle, $humanDate. ${tr("Change day")}" },
+                    .semantics { contentDescription = "$dayTitle, $accessibleDate. ${tr("Change day")}" },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
