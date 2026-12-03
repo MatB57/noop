@@ -339,11 +339,11 @@ fun DataSourcesScreen(vm: AppViewModel, onOpenBackupSync: () -> Unit = {}) {
                 showsDot = true,
             )
             CountLine(
-                primary = whoopDays?.let { "$it days" } ?: "—",
-                secondary = whoopWorkouts?.let { "$it workouts stored" } ?: tr("Counting…"),
+                primary = whoopDays?.let { tr("%d days").format(it) } ?: "—",
+                secondary = whoopWorkouts?.let { tr("%d workouts stored").format(it) } ?: tr("Counting…"),
             )
             BackupButton(
-                label = tr("Import WHOOP export (.zip)"),
+                label = tr("Import WHOOP ZIP"),
                 icon = Icons.Filled.FileUpload,
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth(),
@@ -368,11 +368,11 @@ fun DataSourcesScreen(vm: AppViewModel, onOpenBackupSync: () -> Unit = {}) {
                 showsDot = true,
             )
             CountLine(
-                primary = appleDays?.let { "$it days" } ?: "—",
-                secondary = appleWorkouts?.let { "$it workouts" } ?: tr("Counting…"),
+                primary = appleDays?.let { tr("%d days").format(it) } ?: "—",
+                secondary = appleWorkouts?.let { tr("%d workouts").format(it) } ?: tr("Counting…"),
             )
             BackupButton(
-                label = tr("Import Apple Health export…"),
+                label = tr("Import Apple Health ZIP"),
                 icon = Icons.Filled.FileUpload,
                 enabled = !busy,
                 tint = Palette.metricCyan,
@@ -406,8 +406,8 @@ fun DataSourcesScreen(vm: AppViewModel, onOpenBackupSync: () -> Unit = {}) {
             if (hasHc) {
                 StatePill(title = tr("Imported"), tone = StrandTone.Accent, showsDot = true)
                 CountLine(
-                    primary = hcDays?.let { "$it days" } ?: "—",
-                    secondary = hcWorkouts?.let { "$it workouts" } ?: tr("Counting…"),
+                    primary = hcDays?.let { tr("%d days").format(it) } ?: "—",
+                    secondary = hcWorkouts?.let { tr("%d workouts").format(it) } ?: tr("Counting…"),
                 )
             }
             if (healthConnectAvailable) {
@@ -533,11 +533,11 @@ fun DataSourcesScreen(vm: AppViewModel, onOpenBackupSync: () -> Unit = {}) {
                 showsDot = true,
             )
             CountLine(
-                primary = nutritionDays?.let { "$it days logged" } ?: "—",
-                secondary = nutritionWeighIns?.let { "$it weigh-ins" } ?: tr("Counting…"),
+                primary = nutritionDays?.let { tr("%d days logged").format(it) } ?: "—",
+                secondary = nutritionWeighIns?.let { tr("%d weigh-ins").format(it) } ?: tr("Counting…"),
             )
             BackupButton(
-                label = tr("Import nutrition CSV…"),
+                label = tr("Import nutrition CSV"),
                 icon = Icons.Filled.FileUpload,
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth(),
@@ -563,11 +563,11 @@ fun DataSourcesScreen(vm: AppViewModel, onOpenBackupSync: () -> Unit = {}) {
                 showsDot = true,
             )
             CountLine(
-                primary = xiaomiDays?.let { "$it days imported" } ?: "—",
+                primary = xiaomiDays?.let { tr("%d days imported").format(it) } ?: "—",
                 secondary = if (xiaomiDays == null) tr("Counting…") else tr("Mi Band / Smart Band 8 · 9 · 10"),
             )
             BackupButton(
-                label = tr("Import Mi Band export…"),
+                label = tr("Import Mi Band data"),
                 icon = Icons.Filled.FileUpload,
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth(),
@@ -593,7 +593,7 @@ fun DataSourcesScreen(vm: AppViewModel, onOpenBackupSync: () -> Unit = {}) {
                 showsDot = true,
             )
             CountLine(
-                primary = liftingWorkouts?.let { "$it workouts" } ?: "—",
+                primary = liftingWorkouts?.let { tr("%d workouts").format(it) } ?: "—",
                 secondary = tr("volume load shown per session"),
             )
             BackupButton(
@@ -622,11 +622,11 @@ fun DataSourcesScreen(vm: AppViewModel, onOpenBackupSync: () -> Unit = {}) {
                 showsDot = true,
             )
             CountLine(
-                primary = activityFiles?.let { "$it workouts" } ?: "—",
+                primary = activityFiles?.let { tr("%d workouts").format(it) } ?: "—",
                 secondary = tr("GPX · TCX · FIT (one workout per file)"),
             )
             BackupButton(
-                label = tr("Import workout file…"),
+                label = tr("Import workout file"),
                 icon = Icons.Filled.FileUpload,
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth(),
@@ -653,11 +653,11 @@ fun DataSourcesScreen(vm: AppViewModel, onOpenBackupSync: () -> Unit = {}) {
                 showsDot = true,
             )
             CountLine(
-                primary = wearableDays?.let { "$it day metrics" } ?: "—",
+                primary = wearableDays?.let { tr("%d day metrics").format(it) } ?: "—",
                 secondary = tr("Oura JSON · Fitbit Takeout · Garmin GDPR (daily metrics + sleep)"),
             )
             BackupButton(
-                label = tr("Import wearable export…"),
+                label = tr("Import wearable data"),
                 icon = Icons.Filled.FileUpload,
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth(),
@@ -684,9 +684,12 @@ fun DataSourcesScreen(vm: AppViewModel, onOpenBackupSync: () -> Unit = {}) {
                 CountLine(
                     primary = if (hrBroadcastAdvertising) tr("Standard HR sensor (0x180D)") else "—",
                     secondary = when {
-                        hrBroadcastSubscribers > 0 ->
-                            "$hrBroadcastSubscribers ${if (hrBroadcastSubscribers == 1) "device" else "devices"} reading"
-                        live.heartRate != null -> "Sharing ${live.heartRate} bpm · waiting for a device"
+                        hrBroadcastSubscribers > 0 -> {
+                            val readerLabel = tr(if (hrBroadcastSubscribers == 1) "device reading" else "devices reading")
+                            "$hrBroadcastSubscribers $readerLabel"
+                        }
+                        live.heartRate != null ->
+                            tr("Sharing %@ bpm · waiting for a device").replace("%@", live.heartRate.toString())
                         else -> tr("No live heart rate yet · open Live to pair your strap")
                     },
                 )
@@ -786,7 +789,7 @@ fun DataSourcesScreen(vm: AppViewModel, onOpenBackupSync: () -> Unit = {}) {
                 tr("except through the file you choose."),
         ) {
             BackupButton(
-                label = tr("Open backup and restore"),
+                label = tr("Back up or restore"),
                 icon = Icons.Filled.FileUpload,
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth(),

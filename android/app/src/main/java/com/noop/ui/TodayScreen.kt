@@ -2514,11 +2514,12 @@ private fun HeroRingColumn(
         }
         Row(
             modifier = Modifier
+                .fillMaxWidth()
                 .clip(RoundedCornerShape(50))
                 .clickable { onInfo() }
                 .defaultMinSize(minHeight = 48.dp)
-                .padding(horizontal = 6.dp, vertical = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                .padding(horizontal = 2.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // #937 parity: an invisible LEADING twin of the trailing chevron. The word + chevron used to
@@ -2533,15 +2534,23 @@ private fun HeroRingColumn(
                 contentDescription = null,
                 tint = Palette.textSecondary.copy(alpha = 0.6f),
                 modifier = Modifier
-                    .size(14.dp)
+                    .size(10.dp)
                     .alpha(0f),
             )
-            Text(tr(domain.label).uppercase(), style = NoopType.overline, color = Palette.textSecondary)
+            Text(
+                tr(domain.label).uppercase(),
+                modifier = Modifier.weight(1f, fill = false),
+                style = NoopType.overline.copy(letterSpacing = 0.4.sp),
+                color = Palette.textSecondary,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Clip,
+            )
             Icon(
                 Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = tr("How %@ is calculated").replace("%@", tr(domain.label)),
                 tint = Palette.textSecondary.copy(alpha = 0.6f),
-                modifier = Modifier.size(14.dp),
+                modifier = Modifier.size(10.dp),
             )
         }
         // Show provenance only when the resolver identifies a real source. Never infer the source
@@ -2788,7 +2797,13 @@ private fun RingEmptyOverlay(
 
 @Composable
 private fun RingNoData() {
-    Text(NO_DATA, style = NoopType.headline, color = Palette.textTertiary, maxLines = 1)
+    Text(
+        "—",
+        style = NoopType.headline,
+        color = Palette.textTertiary,
+        maxLines = 1,
+        modifier = Modifier.semantics { contentDescription = tr(NO_DATA) },
+    )
 }
 
 /** A recovery score exists for this day, but no Rest score was resolved. Keep this distinct from
@@ -4305,12 +4320,15 @@ private data class KeyTileData(
 @Composable
 private fun LiquidKeyTile(data: KeyTileData, modifier: Modifier = Modifier) {
     val hasValue = data.value != NO_DATA
+    val displayValue = if (hasValue) data.value else "—"
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
             .frostedCardSurface(cornerRadius = 16.dp)
             .padding(horizontal = 12.dp, vertical = 11.dp)
-            .semantics { contentDescription = "${data.label} ${data.value} ${data.unit}".trim() },
+            .semantics {
+                contentDescription = "${data.label} ${if (hasValue) displayValue else tr(NO_DATA)} ${data.unit}".trim()
+            },
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(
@@ -4322,7 +4340,7 @@ private fun LiquidKeyTile(data: KeyTileData, modifier: Modifier = Modifier) {
         )
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
-                data.value,
+                displayValue,
                 style = NoopType.number(17f),
                 color = if (hasValue) Palette.textPrimary else Palette.textTertiary,
                 maxLines = 1,

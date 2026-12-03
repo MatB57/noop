@@ -688,7 +688,7 @@ private fun MoreGroupHeader(title: String, expanded: Boolean, onToggle: () -> Un
     }
 }
 
-/** One tappable destination row in the More page — accent icon + title + trailing chevron in a
+/** One tappable destination row in the More page — quiet icon + title + trailing chevron in a
  *  comfortable tap target, mirroring the iOS MoreRow. */
 @Composable
 private fun MoreRow(dest: Destination, onClick: () -> Unit) {
@@ -699,7 +699,7 @@ private fun MoreRow(dest: Destination, onClick: () -> Unit) {
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(dest.icon, contentDescription = null, tint = Palette.accent, modifier = Modifier.size(20.dp))
+        Icon(dest.icon, contentDescription = null, tint = Palette.textSecondary, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(14.dp))
         Text(stringResource(dest.titleRes), style = NoopType.body, color = Palette.textPrimary, modifier = Modifier.weight(1f))
         Icon(

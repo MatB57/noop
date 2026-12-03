@@ -224,7 +224,7 @@ fun BackupSyncScreen(onClose: () -> Unit = {}) {
                         style = NoopType.footnote, color = Palette.textTertiary,
                     )
                     NoopButton(
-                        text = tr("Restore from a backup…"),
+                        text = tr("Restore backup"),
                         leadingIcon = Icons.Filled.Restore,
                         kind = NoopButtonKind.Secondary,
                         enabled = !busy,
