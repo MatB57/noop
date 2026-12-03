@@ -564,9 +564,11 @@ private fun WhoopFirstFooter() {
             modifier = Modifier.size(16.dp),
         )
         Text(
-            tr("WHOOP is NOOP's primary, fully-supported band. Other heart-rate straps are an early, ") +
-                tr("in-development addition: they stream live heart rate and HRV, but not WHOOP's deeper ") +
-                tr("sleep and recovery data."),
+            tr(
+                "WHOOP is NOOP's primary, fully-supported band. Other heart-rate straps are an early, " +
+                    "in-development addition: they stream live heart rate and HRV, but not WHOOP's deeper " +
+                    "sleep and recovery data.",
+            ),
             style = NoopType.footnote,
             color = Palette.textTertiary,
         )
@@ -844,8 +846,10 @@ private fun deviceProfile(device: PairedDeviceRow): DeviceCapabilityProfile {
             displayModel = tr("WHOOP 5.0 / MG"),
             captures = tr("Heart rate · HRV · Skin temp* · Resp rate* · Steps* · Sleep · Strain · Battery"),
             powers = whoopPowers,
-            footnote = tr("* on-device estimate: skin temp is a nightly ±°C deviation, steps are a raw ") +
-                "motion count (#78). No SpO₂ % off the strap; import a WHOOP CSV for a real %.",
+            footnote = tr(
+                "* on-device estimate: skin temp is a nightly ±°C deviation, steps are a raw " +
+                    "motion count (#78). No SpO₂ % off the strap; import a WHOOP CSV for a real %.",
+            ),
         )
     }
     // WHOOP 4.0 — NOOP's primary band; no steps over BLE.
@@ -854,8 +858,10 @@ private fun deviceProfile(device: PairedDeviceRow): DeviceCapabilityProfile {
             displayModel = tr("WHOOP 4.0"),
             captures = tr("Heart rate · HRV · Skin temp* · Resp rate* · Sleep · Strain · Battery"),
             powers = whoopPowers,
-            footnote = tr("* on-device estimate: skin temp is a nightly ±°C deviation (firmware-dependent); ") +
-                "no steps over BLE on a 4.0. No SpO₂ % off the strap; import a WHOOP CSV for a real %.",
+            footnote = tr(
+                "* on-device estimate: skin temp is a nightly ±°C deviation (firmware-dependent); " +
+                    "no steps over BLE on a 4.0. No SpO₂ % off the strap; import a WHOOP CSV for a real %.",
+            ),
         )
     }
     // Legacy / unknown WHOOP (the seeded device, model just "WHOOP") — show only the common-to-all set.
@@ -863,8 +869,10 @@ private fun deviceProfile(device: PairedDeviceRow): DeviceCapabilityProfile {
         displayModel = tr("WHOOP"),
         captures = tr("Heart rate · HRV · Skin temp* · Resp rate* · Sleep · Strain · Battery"),
         powers = whoopPowers,
-        footnote = tr("Exact model unknown. Shows what every WHOOP can do. * on-device estimate · ") +
-            "no SpO₂ % off the strap (import a WHOOP CSV for that).",
+        footnote = tr(
+            "Exact model unknown. Shows what every WHOOP can do. * on-device estimate · " +
+                "no SpO₂ % off the strap (import a WHOOP CSV for that).",
+        ),
     )
 }
 

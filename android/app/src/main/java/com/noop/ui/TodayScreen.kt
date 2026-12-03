@@ -245,6 +245,7 @@ fun TodayScreen(
     val alert by viewModel.healthAlert.collectAsStateWithLifecycle()
     val days by viewModel.recentDays.collectAsStateWithLifecycle()
     val live by viewModel.live.collectAsStateWithLifecycle()
+    val activeDeviceName by viewModel.activeDeviceName.collectAsStateWithLifecycle()
     val latestHrSampleTs by viewModel.latestHrSampleTs.collectAsStateWithLifecycle()
     val latestDetectedSleepEndTs by viewModel.latestDetectedSleepEndTs.collectAsStateWithLifecycle()
     // The in-flight manual workout (single source of truth, survives an app kill via rehydration), so the
@@ -875,11 +876,15 @@ fun TodayScreen(
     // day-level deviceId, so an imported metric on an otherwise-computed day reads honestly. Gated on the
     // ring having a value (a calibrating / empty ring shows no badge). Null → no badge. Mirrors the Swift
     // Today lane (per-ring SourceBadge from provenanceByMetric, gated by ringHasValue).
-    val chargeProvenance = remember(provenanceByMetric, displayMetric) {
-        if (displayMetric?.recovery != null) provenanceByMetric["recovery"]?.let { provenanceDisplayLabel(it) } else null
+    val chargeProvenance = remember(provenanceByMetric, displayMetric, activeDeviceName, viewModel.activeStrapId) {
+        if (displayMetric?.recovery != null) provenanceByMetric["recovery"]?.let { source ->
+            ResolvedProvenance(source, viewModel.activeStrapId, provenanceDisplayLabel(source, deviceId = viewModel.activeStrapId, deviceName = activeDeviceName))
+        } else null
     }
-    val restProvenance = remember(provenanceByMetric, restScoreForDay) {
-        if (restScoreForDay != null) provenanceByMetric["sleep_performance"]?.let { provenanceDisplayLabel(it) } else null
+    val restProvenance = remember(provenanceByMetric, restScoreForDay, activeDeviceName, viewModel.activeStrapId) {
+        if (restScoreForDay != null) provenanceByMetric["sleep_performance"]?.let { source ->
+            ResolvedProvenance(source, viewModel.activeStrapId, provenanceDisplayLabel(source, deviceId = viewModel.activeStrapId, deviceName = activeDeviceName))
+        } else null
     }
 
     // 14-day trailing calendar window ending on the phone's actual local day.
@@ -991,14 +996,18 @@ fun TodayScreen(
         // Human date line under the title — "Friday, 3 July" (weekday + day + month), NOT a numeric date.
         // Dated by the row ACTUALLY on screen (selectedDayKey follows the resolver at offset 0), matching
         // the iOS `dateLine` (EEEE, d MMMM). Mirrors iOS's date-under-title block.
-        val humanDate = run {
+        val dateForHeader = run {
             val keyDate = runCatching { LocalDate.parse(selectedDayKey) }.getOrNull() ?: selectedDay
-            keyDate.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault()))
+            keyDate
         }
+        // Keep the visible line compact; the full weekday and month remain in the accessible label.
+        val humanDate = dateForHeader.format(DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()))
+        val accessibleDate = dateForHeader.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault()))
         Box(modifier = Modifier.fillMaxWidth().staggeredAppear(0)) {
             LiquidTodayHeader(
                 dayTitle = dayTitle,
                 humanDate = humanDate,
+                accessibleDate = accessibleDate,
                 selectedDay = selectedDay,
                 batteryPct = if (liveSnap.connected) liveSnap.batteryPct else null,
                 onPickDay = { offset -> selectedDayOffset = offset },
@@ -1285,8 +1294,7 @@ fun TodayScreen(
         // day, so this can't resurrect a stale day, it only stops the gauge dropping below what's earned.
         item {
         val todayEffort = if (selectedDayOffset == 0) {
-            val live = liveTodayStrain; val stored = displayMetric?.strain
-            if (live != null && stored != null) maxOf(live, stored) else (live ?: stored)
+            resolveTodayEffort(liveTodayStrain, displayMetric?.strain)
         } else null
         if (todayEffort != null && todayEffort < 1.0) {
             Row(
@@ -1362,6 +1370,7 @@ fun TodayScreen(
                 stepActivityClassForDay = stepActivityClassForDay,
                 stepsEstimateCaption = stepsEstimateCaption(profileStore),
                 restScore = restScoreForDay,
+                liveTodayStrain = if (selectedDayOffset == 0) liveTodayStrain else null,
                 restSpark = restCompositeSpark,
                 enabledMetrics = enabledKeyMetrics,
                 isToday = selectedDayOffset == 0,
@@ -1518,7 +1527,7 @@ private fun WorkoutInProgressCard(
     }
     val elapsedS = ((nowMs - workout.startMs) / 1000).coerceAtLeast(0)
     val elapsed = elapsedClock(elapsedS)
-    val sportLabel = workout.sport.name
+    val sportLabel = tr(WorkoutEditing.displaySport(workout.sport.name))
 
     // liquidPress on the whole tappable "return to workout" card (same interactionSource on clickable + press).
     val interaction = remember { MutableInteractionSource() }
@@ -1531,7 +1540,9 @@ private fun WorkoutInProgressCard(
             .liquidPress(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onReturn)
             .semantics(mergeDescendants = true) {
-                contentDescription = "Workout in progress, $sportLabel, $elapsed. Return to workout."
+                contentDescription = tr("Workout in progress, %@, %@. Return to workout.")
+                    .replaceFirst("%@", sportLabel)
+                    .replaceFirst("%@", elapsed)
             },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(Metrics.space12)) {
@@ -1886,8 +1897,10 @@ private fun TodayDataFreshnessCard(
     NoopCard(padding = 10.dp) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                StatePill(title = status, tone = statusTone, showsDot = false)
-                Spacer(Modifier.width(10.dp))
+                if (backfilling || lastSyncError != null) {
+                    StatePill(title = status, tone = statusTone, showsDot = false)
+                    Spacer(Modifier.width(10.dp))
+                }
                 Column(
                     modifier = Modifier
                         .weight(1f)
@@ -1941,16 +1954,13 @@ private fun TodayDataFreshnessCard(
                     style = NoopType.caption,
                     color = Palette.statusWarning,
                 )
-            } else {
-                Text(
-                    "${tr("HR data through")} ${latestHrSampleTs?.let(::freshnessTimestamp) ?: tr("No heart-rate history yet")}  ·  " +
-                        "${tr("Latest night")} ${latestSleepEndTs?.let(::freshnessTimestamp) ?: tr("No on-device sleep record yet")}",
-                    style = NoopType.caption,
-                    color = Palette.textSecondary,
-                )
             }
             if (detailsExpanded) {
                 HorizontalDivider(color = Palette.textTertiary.copy(alpha = 0.18f))
+                FreshnessLine(
+                    label = tr("Connection"),
+                    value = status,
+                )
                 FreshnessLine(
                     label = tr("Latest heart sample"),
                     value = latestHrSampleTs?.let(::freshnessTimestamp) ?: tr("No heart-rate history yet"),
@@ -2034,7 +2044,7 @@ private fun TodayHealthStressSummary(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Overline(tr("Stress"), color = Palette.textSecondary)
                     Text(
-                        stress?.let { String.format(Locale.US, "%.1f", it) } ?: NO_DATA,
+                        stress?.let { String.format(Locale.getDefault(), "%.1f", it) } ?: NO_DATA,
                         style = NoopType.number(24f, weight = FontWeight.Bold),
                         color = if (stress != null) Palette.textPrimary else Palette.textTertiary,
                         maxLines = 1,
@@ -2072,6 +2082,7 @@ private fun freshnessTimestamp(epochSec: Long): String =
 private fun LiquidTodayHeader(
     dayTitle: String,
     humanDate: String,
+    accessibleDate: String,
     selectedDay: LocalDate,
     batteryPct: Double?,
     onPickDay: (Int) -> Unit,
@@ -2149,7 +2160,7 @@ private fun LiquidTodayHeader(
                         onClick = { showPicker = true },
                     )
                     .padding(horizontal = 10.dp, vertical = 7.dp)
-                    .semantics { contentDescription = "$dayTitle, $humanDate. ${tr("Change day")}" },
+                    .semantics { contentDescription = "$dayTitle, $accessibleDate. ${tr("Change day")}" },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
@@ -2347,19 +2358,15 @@ private fun ScoreHeroRow(
     lastScoredCharge: LastCharge? = null,
     effortScale: EffortScale,
     liveTodayStrain: Double? = null,
-    chargeProvenance: String? = null,
-    restProvenance: String? = null,
+    chargeProvenance: ResolvedProvenance? = null,
+    restProvenance: ResolvedProvenance? = null,
     onScoreInfo: (ScoreSection) -> Unit,
     onChargeTap: (() -> Unit)? = null,
     onOpenSleep: () -> Unit = {},
     onOpenWorkouts: () -> Unit = {},
 ) {
     val recovery = day?.recovery
-    val strain = run {
-        val live = liveTodayStrain
-        val stored = day?.strain
-        if (live != null && stored != null) maxOf(live, stored) else live ?: stored
-    }
+    val strain = resolveTodayEffort(liveTodayStrain, day?.strain)
     val effortOutOf = if (effortScale == EffortScale.WHOOP) 21.0 else 100.0
     val effortValue = strain?.let { UnitFormatter.effortValue(it, effortScale) } ?: 0.0
     val animateScores = recovery != null || strain != null || restScore != null || lastScoredCharge != null
@@ -2378,6 +2385,7 @@ private fun ScoreHeroRow(
         ) {
             // Sleep first, then readiness and today's effort, matching the morning reading order.
             HeroRingColumn(
+                modifier = Modifier.weight(1f),
                 domain = DomainTheme.Rest,
                 onInfo = { onScoreInfo(ScoreSection.REST) },
                 provenance = restProvenance,
@@ -2400,6 +2408,7 @@ private fun ScoreHeroRow(
                 }
             }
             HeroRingColumn(
+                modifier = Modifier.weight(1f),
                 domain = DomainTheme.Charge,
                 onInfo = { onScoreInfo(ScoreSection.CHARGE) },
                 provenance = chargeProvenance,
@@ -2432,6 +2441,7 @@ private fun ScoreHeroRow(
                 }
             }
             HeroRingColumn(
+                modifier = Modifier.weight(1f),
                 domain = DomainTheme.Effort,
                 onInfo = { onScoreInfo(ScoreSection.EFFORT) },
                 onRingTap = onOpenWorkouts,
@@ -2445,9 +2455,9 @@ private fun ScoreHeroRow(
                         diameter = ring,
                         animated = animateScores,
                         showsValue = strain != null,
-                        accessibilityLabel = "${tr("Effort")}: ${if (strain == null) tr("No data") else if (effortScale == EffortScale.WHOOP) String.format(Locale.US, "%.1f", effortValue) else effortValue.toInt().toString()}",
+                        accessibilityLabel = "${tr("Effort")}: ${if (strain == null) tr("No data") else if (effortScale == EffortScale.WHOOP) String.format(Locale.getDefault(), "%.1f", effortValue) else effortValue.toInt().toString()}",
                         format = {
-                            if (effortScale == EffortScale.WHOOP) String.format(Locale.US, "%.1f", it)
+                            if (effortScale == EffortScale.WHOOP) String.format(Locale.getDefault(), "%.1f", it)
                             else it.toInt().toString()
                         },
                     )
@@ -2468,9 +2478,10 @@ private fun ScoreHeroRow(
  */
 @Composable
 private fun HeroRingColumn(
+    modifier: Modifier = Modifier,
     domain: DomainTheme,
     onInfo: () -> Unit,
-    provenance: String? = null,
+    provenance: ResolvedProvenance? = null,
     // A1: when non-null (Charge), the ring is tappable and opens the breakdown sheet. The chevron cue is
     // overlaid by the caller INSIDE the ring box so it adds no stacked height (#762 self-sizing parity).
     onRingTap: (() -> Unit)? = null,
@@ -2478,6 +2489,7 @@ private fun HeroRingColumn(
     ring: @Composable () -> Unit,
 ) {
     Column(
+        modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -2492,7 +2504,8 @@ private fun HeroRingColumn(
                     .clickable(
                         interactionSource = ringInteraction,
                         indication = null,
-                        onClickLabel = onRingClickLabel ?: "See what shaped your ${domain.label}",
+                        onClickLabel = onRingClickLabel ?: tr("See what shaped your %@")
+                            .replace("%@", tr(domain.label)),
                         onClick = onRingTap,
                     ),
             ) { ring() }
@@ -2501,11 +2514,12 @@ private fun HeroRingColumn(
         }
         Row(
             modifier = Modifier
+                .fillMaxWidth()
                 .clip(RoundedCornerShape(50))
                 .clickable { onInfo() }
                 .defaultMinSize(minHeight = 48.dp)
-                .padding(horizontal = 6.dp, vertical = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                .padding(horizontal = 2.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // #937 parity: an invisible LEADING twin of the trailing chevron. The word + chevron used to
@@ -2520,24 +2534,34 @@ private fun HeroRingColumn(
                 contentDescription = null,
                 tint = Palette.textSecondary.copy(alpha = 0.6f),
                 modifier = Modifier
-                    .size(14.dp)
+                    .size(10.dp)
                     .alpha(0f),
             )
-            Text(domain.label.uppercase(), style = NoopType.overline, color = Palette.textSecondary)
+            Text(
+                tr(domain.label).uppercase(),
+                modifier = Modifier.weight(1f, fill = false),
+                style = NoopType.overline.copy(letterSpacing = 0.4.sp),
+                color = Palette.textSecondary,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Clip,
+            )
             Icon(
                 Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = "How ${domain.label} is calculated",
+                contentDescription = tr("How %@ is calculated").replace("%@", tr(domain.label)),
                 tint = Palette.textSecondary.copy(alpha = 0.6f),
-                modifier = Modifier.size(14.dp),
+                modifier = Modifier.size(10.dp),
             )
         }
         // Show provenance only when the resolver identifies a real source. Never infer the source
         // from the score's appearance or domain.
         if (provenance != null) {
             SourceBadge(
-                provenance,
-                tint = provenanceLabelTint(provenance),
-                modifier = Modifier.semantics { contentDescription = "Source: $provenance" },
+                tr(provenance.label),
+                tint = provenanceLabelTint(provenance.rawSource, provenance.deviceId),
+                modifier = Modifier.semantics {
+                    contentDescription = tr("Source: %@").replace("%@", tr(provenance.label))
+                },
             )
         }
     }
@@ -2582,7 +2606,7 @@ private fun HeroScoreVessel(
 /**
  * The plain-English Synthesis card, the Charge-tinted [InsightCard] read-out under the ring hero, with a
  * WHITE headline (the key iOS Design-Reset change, `statusColor: textPrimary`, not the recovery/charge
- * colour), carrying the greeting + the SOLID / CALIBRATING data-confidence pill in its top-right. Mirrors
+ * colour), carrying the greeting + an evidence-backed SOLID / CALIBRATING pill in its top-right. Mirrors
  * the iOS Synthesis InsightCard (which moved here when the big RecoveryRing hero that owned the pill went).
  */
 @Composable
@@ -2604,8 +2628,10 @@ private fun SynthesisHeroCard(
     // as today's. today's own read wins the instant tonight is scored.
     val readDay = carriedDay ?: day
     val recovery = readDay?.recovery
+    // recoveryCalibrationNights is only non-null when today's merged row has no recovery score.
+    val synthesisIsCalibrating = recoveryCalibration != null
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-        // The greeting + SOLID/CALIBRATING data-confidence pill ride in their OWN header row ABOVE the
+        // The greeting + any evidence-backed SOLID/CALIBRATING pill ride in their OWN header row ABOVE the
         // card, not as a top-end overlay over it (#527). The old overlay sat over the card's "SYNTHESIS"
         // overline + big status word and, on a narrow phone, collided with them, and squeezing the
         // status into the leftover width force-broke a single word ("Calibrating" → "Calibrati/ng").
@@ -2633,29 +2659,33 @@ private fun SynthesisHeroCard(
                 if (days.isEmpty()) ReadinessEngine.Level.INSUFFICIENT
                 else ReadinessEngine.evaluate(days, today = logicalDayKeyNow()).level
             }
-            readinessWord(readinessLevel)?.let { word ->
-                ReadinessHeroPill(word = word, level = readinessLevel, onTap = onOpenReadiness)
+            if (!synthesisIsCalibrating) {
+                readinessWord(readinessLevel)?.let { word ->
+                    ReadinessHeroPill(word = word, level = readinessLevel, onTap = onOpenReadiness)
+                }
             }
-            // SOLID only when TODAY's own row carries a settled recovery, a carried prior-day read is
-            // honestly still CALIBRATING for today, matching the iOS pill (keyed on displayDay.recovery).
+            // SOLID requires today's own settled recovery. CALIBRATING requires actual valid HRV seed
+            // nights; otherwise a missing score has another cause and gets no calibration claim.
             val todayRecovery = day?.recovery
-            StatePill(
-                title = if (todayRecovery != null) "SOLID" else "CALIBRATING",
-                tone = if (todayRecovery != null) StrandTone.Accent else StrandTone.Neutral,
-            )
+            val confidencePill = when {
+                todayRecovery != null -> tr("SOLID") to StrandTone.Accent
+                synthesisIsCalibrating -> tr("CALIBRATING") to StrandTone.Neutral
+                else -> null
+            }
+            confidencePill?.let { (title, tone) -> StatePill(title = title, tone = tone) }
         }
         // S4: the Synthesis card collapses to a one-liner that expands on tap. The headline (the status) is
         // the SAME in both states, only the detail body and chrome fold, never the read (#506).
-        val status = if (recoveryCalibration != null) "Calibrating" else synthesisWord(recovery)
-        val detail = if (recoveryCalibration != null) {
-            // Comma (not the old em-dash) to match the Swift canonical synthesis copy VERBATIM
-            // (TodayView "Learning your baseline, N of M nights.") and the no-em-dash standing rule.
-            "Learning your baseline, $recoveryCalibration of ${Baselines.minNightsSeed} nights."
+        val status = if (synthesisIsCalibrating) tr("Calibrating") else synthesisWord(recovery)
+        val detail = if (synthesisIsCalibrating) {
+            tr("Learning your baseline, %lld of %lld nights.")
+                .replaceFirst("%lld", recoveryCalibration.toString())
+                .replaceFirst("%lld", Baselines.minNightsSeed.toString())
         } else if (carriedDay != null) {
             // Carried prior-day read, summarise that day + stamp it so it isn't passed off as today's.
             synthesisDetail(carriedDay) + " ${carriedCaption(carriedDay.day)}."
         } else {
-            synthesisDetail(day)
+            synthesisDetail(readDay)
         }
         if (synthesisExpanded) {
             val expandedInteraction = remember { MutableInteractionSource() }
@@ -2767,7 +2797,13 @@ private fun RingEmptyOverlay(
 
 @Composable
 private fun RingNoData() {
-    Text(NO_DATA, style = NoopType.headline, color = Palette.textTertiary, maxLines = 1)
+    Text(
+        "—",
+        style = NoopType.headline,
+        color = Palette.textTertiary,
+        maxLines = 1,
+        modifier = Modifier.semantics { contentDescription = tr(NO_DATA) },
+    )
 }
 
 /** A recovery score exists for this day, but no Rest score was resolved. Keep this distinct from
@@ -2972,7 +3008,7 @@ private fun dashboardCardValue(
     hydrationGoalMl: Int,
 ): String {
     fun withUnit(s: String): String =
-        if (s == NO_DATA) NO_DATA else if (card.unit.isEmpty()) s else "$s ${card.unit}"
+        if (s == NO_DATA) NO_DATA else if (card.unit.isEmpty()) s else "$s ${tr(card.unit)}"
 
     // SpO₂ / Skin Temp / Sleep carry over from the last scored night; today's accruing totals do not.
     val vd = carriedDay ?: day
@@ -2983,13 +3019,13 @@ private fun dashboardCardValue(
         DashboardCard.RESTING_HR ->
             withUnit((day?.restingHr ?: vitalsDay?.restingHr)?.toString() ?: NO_DATA)
         DashboardCard.RESPIRATORY ->
-            withUnit((day?.respRateBpm ?: vitalsDay?.respRateBpm)?.let { String.format(Locale.US, "%.1f", it) } ?: NO_DATA)
+            withUnit((day?.respRateBpm ?: vitalsDay?.respRateBpm)?.let { String.format(Locale.getDefault(), "%.1f", it) } ?: NO_DATA)
         DashboardCard.BLOOD_OXYGEN ->
-            vd?.spo2Pct?.let { String.format(Locale.US, "%.0f%%", it) } ?: NO_DATA
+            vd?.spo2Pct?.let { String.format(Locale.getDefault(), "%.0f%%", it) } ?: NO_DATA
         DashboardCard.SKIN_TEMP ->
             // Stored as a deviation from baseline (°C); show it signed so +/- reads honestly.
             (day?.skinTempDevC ?: skinTempDay?.skinTempDevC)
-                ?.let { String.format(Locale.US, "%+.1f°", it) } ?: NO_DATA
+                ?.let { String.format(Locale.getDefault(), "%+.1f°", it) } ?: NO_DATA
         DashboardCard.SLEEP -> sleepValue(vd)
         DashboardCard.STEPS -> {
             val real = day?.steps?.let { intStringGrouped(it.toDouble()) }
@@ -3013,7 +3049,7 @@ private fun dashboardCardValue(
             // "<total> / <goal> L" in litres to 1 dp, e.g. "1.2 / 3.2 L". Always shows a value (a fresh
             // day reads "0.0 / 3.2 L"), since the goal is always derivable from the profile.
             String.format(
-                Locale.US, "%.1f / %.1f L",
+                Locale.getDefault(), "%.1f / %.1f L",
                 hydrationTotalMl / 1000.0, hydrationGoalMl / 1000.0,
             )
         DashboardCard.COUPLED ->
@@ -3143,7 +3179,7 @@ private fun stepsEstimateCaption(profileStore: ProfileStore): String {
  *  file-internal twin of the private [intString] so the dashboard rows format steps/calories identically. */
 private fun intStringGrouped(v: Double): String {
     val n = v.roundToInt()
-    return if (kotlin.math.abs(n) >= 1000) String.format(Locale.US, "%,d", n) else "$n"
+    return if (kotlin.math.abs(n) >= 1000) String.format(Locale.getDefault(), "%,d", n) else "$n"
 }
 
 // MARK: - "Your cards" dashboard editor (WHOOP "My Dashboard" ✎)
@@ -3421,7 +3457,9 @@ private fun RecoveryDriversSection(
             Box(modifier = Modifier.weight(1f)) {
                 SectionHeader(tr("What shaped it"), overline = overline, trailing = tr("vs your baseline"))
             }
-            ChargeConfidencePill(tier)
+            // A carried prior-night score can still supply real driver rows, but its SOLID
+            // confidence must not be presented as today's own recovery confidence.
+            if (displayDay?.recovery != null) ChargeConfidencePill(tier)
         }
         NoopCard {
             Column(verticalArrangement = Arrangement.spacedBy(Metrics.space16)) {
@@ -3550,7 +3588,7 @@ private fun RecoveryContributorsSection(day: DailyMetric?, carriedDay: DailyMetr
             // Respiratory, stability around a typical 12–20 rpm span. Deep blue (sleep world).
             ContributorBar(
                 label = tr("Respiratory"),
-                readout = resp?.let { String.format(Locale.US, "%.1f rpm", it) } ?: NO_DATA,
+                readout = resp?.let { String.format(Locale.getDefault(), "%.1f rpm", it) } ?: NO_DATA,
                 fraction = resp?.let { 1.0 - ((it - 12.0) / 8.0) },
                 color = Palette.sleepDeep,
             )
@@ -3592,7 +3630,7 @@ private fun ContributorBar(label: String, readout: String, fraction: Double?, co
 /**
  * Recent nights carrying a usable nightly HRV, the signal that seeds the recovery baseline. While
  * recovery is still null and this count is in [1, seed), it is the honest "calibrating N of <seed>"
- * progress shown in place of "No Data"; null once recovery exists or no night has data yet. Pure +
+ * progress shown in place of "No Data"; null once recovery exists or no valid night has data yet. Pure +
  * unit-tested (RecoveryCalibrationTest). Mirrors Baselines.minNightsSeed as the seed gate. (PR #85)
  */
 internal fun recoveryCalibrationNights(
@@ -3605,10 +3643,9 @@ internal fun recoveryCalibrationNights(
     // recovery seed (nValid) for nights whose avgHrv is within the HRV config bounds, so an implausible
     // out-of-range night must NOT be counted here either, else the displayed N could over-state nValid.
     val cfg = Baselines.hrvCfg
-    // Include 0: a brand-new user (no banked nights) reads "Calibrating, 0 of N" on Charge, not a
-    // bare "No data" that looks broken (#335). Caller gates past days to null; >= seed → null.
+    // Calibration starts only after the first valid HRV night. Caller gates past days to null; >= seed → null.
     return days.count { val v = it.avgHrv; v != null && v in cfg.minVal..cfg.maxVal }
-        .takeIf { it in 0 until seed }
+        .takeIf { it in 1 until seed }
 }
 
 /**
@@ -4027,31 +4064,43 @@ internal fun provenanceBadgeLabel(owner: com.noop.analytics.FusionSource?): Stri
  * PURE mapper (unit-tested), a RAW resolver source id (as returned by [WhoopRepository.resolvedSeries]'s
  * winning point, e.g. "my-whoop", "my-whoop-noop", "apple-health") onto the spec's provenance labels,
  * given the strap's real [deviceId]. The NOOP-computed strap sibling ("$deviceId-noop") reads "On-device"
- * (scored on THIS device from the raw strap stream); the imported strap source ([deviceId], normally
- * "my-whoop") reads "Whoop"; the Apple-Health source reads "Apple Health". Any other real source (Health
- * Connect, Mi Band, nutrition) keeps its [com.noop.analytics.FusionSource.displayName], still the genuine
- * merge winner, never a blanket claim. Mirrors the Swift `provenanceDisplayLabel` EXACTLY. This is the
- * PER-METRIC mapper the Today rings use; the day-level [dayOwnerSource]/[provenanceBadgeLabel] pair stays
- * for the legacy By-Day vocabulary.
+ * (scored on THIS device from the active sensor); the fixed imported WHOOP source reads "Whoop"; Apple
+ * Health and Health Connect keep their own labels. Other recognized IDs use their FusionSource display
+ * name, with an unknown-source fallback. This is the PER-METRIC mapper used by Today rings; it does not
+ * assert that every FusionSource is eligible for those metrics. The day-level [dayOwnerSource]/
+ * [provenanceBadgeLabel] pair stays for the legacy By-Day vocabulary.
  */
 internal fun provenanceDisplayLabel(
     rawSource: String,
     deviceId: String = WhoopRepository.WHOOP_SOURCE,
+    deviceName: String? = null,
 ): String {
-    if (rawSource == "$deviceId-noop") return "On-device"
-    if (rawSource == deviceId || rawSource == WhoopRepository.WHOOP_SOURCE) return "Whoop"
+    val macAddress = Regex("(?i)(?:[0-9a-f]{2}:){5}[0-9a-f]{2}")
+    val displayDevice = deviceName
+        ?.replace(macAddress, "")
+        ?.trim(' ', '-', '_')
+        ?.takeIf { it.isNotBlank() }
+    if (rawSource.equals(WhoopRepository.WHOOP_SOURCE, ignoreCase = true)) return "Whoop"
+    if (rawSource.equals("$deviceId-noop", ignoreCase = true)) return displayDevice?.let { "$it · NOOP" } ?: "On-device"
+    if (rawSource.equals(deviceId, ignoreCase = true)) {
+        return displayDevice ?: "Whoop"
+    }
     if (rawSource == WhoopRepository.APPLE_HEALTH_SOURCE) return "Apple Health"
     // Fall back to the FusionSource display name for any other known source; else the raw id verbatim.
-    return com.noop.analytics.FusionSource.entries.firstOrNull { it.id == rawSource }?.displayName ?: rawSource
+    return com.noop.analytics.FusionSource.entries.firstOrNull { it.id == rawSource }?.displayName
+        ?: rawSource.replace(macAddress, "").trim(' ', '-', '_').ifBlank { "Unknown source" }
 }
 
-/** The tint for a per-metric provenance badge, keyed on the resolved LABEL, gold for Whoop, cyan for
- *  Apple Health, the positive status hue for on-device (and anything else). Matches the Data Sources
- *  footer + the Swift `provenanceTint` so the same source reads the same colour on Today. */
-internal fun provenanceLabelTint(label: String): Color = when (label) {
-    "Whoop" -> Palette.accent
-    "Apple Health" -> Palette.metricCyan
-    "Health Connect" -> Palette.metricPurple
+internal data class ResolvedProvenance(val rawSource: String, val deviceId: String, val label: String)
+
+/** Tint a per-metric badge by raw source: accent for the active sensor/WHOOP import, cyan for Apple Health,
+ *  purple for Health Connect, and the positive hue for on-device or other sources. */
+internal fun provenanceLabelTint(rawSource: String, deviceId: String = WhoopRepository.WHOOP_SOURCE): Color = when {
+    rawSource.equals(deviceId, ignoreCase = true) || rawSource.equals(WhoopRepository.WHOOP_SOURCE, ignoreCase = true) -> Palette.accent
+    rawSource.equals("$deviceId-noop", ignoreCase = true) ||
+        rawSource.equals("${WhoopRepository.WHOOP_SOURCE}-noop", ignoreCase = true) -> Palette.statusPositive
+    rawSource.equals(WhoopRepository.APPLE_HEALTH_SOURCE, ignoreCase = true) -> Palette.metricCyan
+    rawSource.equals(WhoopRepository.HEALTH_CONNECT_SOURCE, ignoreCase = true) -> Palette.metricPurple
     else -> Palette.statusPositive
 }
 
@@ -4059,6 +4108,12 @@ internal fun provenanceLabelTint(label: String): Color = when (label) {
 // rendered as a SourceBadge under each hero ring (see HeroRingColumn + ScoreHeroRow), resolving the real
 // field-by-field merge winner per WhoopRepository.mergeDaily. The pure `dayOwnerSource` /
 // `provenanceBadgeLabel` By-Day mappers are kept (Intelligence/Trends + tests still use that vocabulary).
+
+/** Resolve Today Effort for both the hero ring and metric tile. Null stays distinct from a real zero. */
+internal fun resolveTodayEffort(liveTodayStrain: Double?, storedStrain: Double?): Double? = when {
+    liveTodayStrain != null && storedStrain != null -> maxOf(liveTodayStrain, storedStrain)
+    else -> liveTodayStrain ?: storedStrain
+}
 
 /**
  * The full 14-day metric grid, mirroring the macOS LazyVGrid order:
@@ -4087,6 +4142,7 @@ private fun MetricGrid(
     // persisted calibration the estimate used; defaults to a bare "est." for callers that don't supply it.
     stepsEstimateCaption: String = "est.",
     restScore: Double? = null,
+    liveTodayStrain: Double? = null,
     // The Rest tile's sparkline: the trailing-window Rest composite (0–100, `sleep_performance`), so the
     // mini-graph tracks the Rest SCORE rather than raw sleep minutes (#614 follow-up). Other tiles still
     // read their series off `w` (the DailyMetric windows).
@@ -4118,13 +4174,16 @@ private fun MetricGrid(
                 frac = v?.let { (it / 100.0).coerceIn(0.0, 1.0) },
             )
         },
-        KeyMetric.EFFORT to KeyTileData(
-            label = tr("Strain"),
-            value = d?.strain?.let { UnitFormatter.effortDisplay(it, effortScale) } ?: NO_DATA,
-            unit = if (d?.strain != null) "%" else "",
-            tint = d?.strain?.let { Palette.effortTint(it / StrainScorer.maxStrain) } ?: Palette.effortColor,
-            frac = d?.strain?.let { (it / 100.0).coerceIn(0.0, 1.0) },
-        ),
+        KeyMetric.EFFORT to run {
+            val strain = resolveTodayEffort(liveTodayStrain, d?.strain)
+            KeyTileData(
+                label = tr("Strain"),
+                value = strain?.let { UnitFormatter.effortDisplay(it, effortScale) } ?: NO_DATA,
+                unit = if (strain != null) "%" else "",
+                tint = strain?.let { Palette.effortTint(it / StrainScorer.maxStrain) } ?: Palette.effortColor,
+                frac = strain?.let { (it / 100.0).coerceIn(0.0, 1.0) },
+            )
+        },
         KeyMetric.REST to KeyTileData(
             label = tr("Rest"),
             value = restScore?.let { "${it.roundToInt()}" } ?: NO_DATA,
@@ -4156,7 +4215,7 @@ private fun MetricGrid(
             val v = d?.spo2Pct ?: carriedDay?.spo2Pct
             KeyTileData(
                 label = tr("Blood Oxygen"),
-                value = v?.let { String.format(Locale.US, "%.0f", it) } ?: NO_DATA,
+                value = v?.let { String.format(Locale.getDefault(), "%.0f", it) } ?: NO_DATA,
                 unit = if (v != null) "%" else "",
                 tint = Palette.metricCyan,
                 frac = v?.let { (it / 100.0).coerceIn(0.0, 1.0) },
@@ -4166,7 +4225,7 @@ private fun MetricGrid(
             val v = d?.respRateBpm ?: carriedDay?.respRateBpm
             KeyTileData(
                 label = tr("Respiratory"),
-                value = v?.let { String.format(Locale.US, "%.1f", it) } ?: NO_DATA,
+                value = v?.let { String.format(Locale.getDefault(), "%.1f", it) } ?: NO_DATA,
                 unit = if (v != null) "rpm" else "",
                 tint = Palette.accent,
                 frac = v?.let { (it / 24.0).coerceIn(0.0, 1.0) },
@@ -4261,12 +4320,15 @@ private data class KeyTileData(
 @Composable
 private fun LiquidKeyTile(data: KeyTileData, modifier: Modifier = Modifier) {
     val hasValue = data.value != NO_DATA
+    val displayValue = if (hasValue) data.value else "—"
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
             .frostedCardSurface(cornerRadius = 16.dp)
             .padding(horizontal = 12.dp, vertical = 11.dp)
-            .semantics { contentDescription = "${data.label} ${data.value} ${data.unit}".trim() },
+            .semantics {
+                contentDescription = "${data.label} ${if (hasValue) displayValue else tr(NO_DATA)} ${data.unit}".trim()
+            },
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(
@@ -4278,7 +4340,7 @@ private fun LiquidKeyTile(data: KeyTileData, modifier: Modifier = Modifier) {
         )
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
-                data.value,
+                displayValue,
                 style = NoopType.number(17f),
                 color = if (hasValue) Palette.textPrimary else Palette.textTertiary,
                 maxLines = 1,
@@ -5051,7 +5113,7 @@ private fun TodayWorkoutsSection(workouts: List<WorkoutRow>) {
                 rowWorkouts.forEach { workout ->
                     StatTile(
                         modifier = Modifier.weight(1f),
-                        label = WorkoutEditing.displaySport(workout.sport),
+                        label = tr(WorkoutEditing.displaySport(workout.sport)),
                         value = workoutDuration(workout),
                         caption = workoutCaption(workout),
                         accent = workout.strain?.let { Palette.effortTint(it / StrainScorer.maxStrain) } ?: Palette.textPrimary,
@@ -5254,7 +5316,7 @@ private fun ReadinessSection(days: List<DailyMetric>, carriedDay: DailyMetric? =
                 )
                 readiness.acwr?.let { acwr ->
                     Text(
-                        "load ${String.format(Locale.US, "%.2f", acwr)}",
+                        "load ${String.format(Locale.getDefault(), "%.2f", acwr)}",
                         style = NoopType.captionNumber,
                         color = Palette.textTertiary,
                     )
@@ -5424,7 +5486,7 @@ private fun SparkStatTile(
                         if (vector != null) {
                             Icon(
                                 vector,
-                                contentDescription = desc,
+                                contentDescription = tr(desc),
                                 tint = accent,
                                 modifier = Modifier.size(16.dp),
                             )
@@ -5590,7 +5652,7 @@ private fun sleepValue(d: DailyMetric?): String {
  */
 private fun restCaption(d: DailyMetric?): String? = when {
     d?.totalSleepMin != null -> sleepValue(d)
-    d?.efficiency != null -> String.format(Locale.US, "%.0f%% ", d.efficiency) + tr("eff")
+    d?.efficiency != null -> String.format(Locale.getDefault(), "%.0f%% ", d.efficiency) + tr("eff")
     else -> null
 }
 
@@ -5701,7 +5763,7 @@ internal fun weightTile(latestWeightKg: Double?, profileWeightKg: Double, system
 /** Group-separated integer display from a Double (e.g. 12 345 steps), matching the Apple Health tiles. */
 private fun intString(v: Double): String {
     val n = v.roundToInt()
-    return if (kotlin.math.abs(n) >= 1000) String.format(Locale.US, "%,d", n) else "$n"
+    return if (kotlin.math.abs(n) >= 1000) String.format(Locale.getDefault(), "%,d", n) else "$n"
 }
 
 private const val NO_DATA = "No Data"
@@ -5751,7 +5813,7 @@ private fun workoutCaption(row: WorkoutRow): String {
 }
 
 private fun grouped(value: Int): String =
-    String.format(Locale.US, "%,d", value)
+    String.format(Locale.getDefault(), "%,d", value)
 
 // MARK: - Key-Metrics layout editor (#251)
 //

@@ -345,7 +345,9 @@ private fun StepShell(
                 title?.let {
                     // Big SF-Rounded hero headline — the onboarding's first-impression voice.
                     Text(
-                        it,
+                        it.replaceFirstChar { first ->
+                            if (first.isLowerCase()) first.titlecase() else first.toString()
+                        },
                         style = NoopType.display(30f),
                         color = Palette.textPrimary,
                         textAlign = TextAlign.Center,
@@ -391,14 +393,14 @@ private fun WelcomeStep() {
             }
             Spacer(Modifier.height(18.dp))
             Text(
-                tr("all your data, none of the cloud"),
+                tr("All your data, none of the cloud."),
                 style = NoopType.title2,
                 color = Palette.textSecondary,
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(12.dp))
             Text(
-                tr("A private window into your recovery, sleep and strain. Read straight from your strap, kept only on this phone."),
+                tr("A private view of your recovery, sleep and strain. Data is read directly from your strap and stays on this phone."),
                 style = NoopType.body,
                 color = Palette.textTertiary,
                 textAlign = TextAlign.Center,
@@ -1122,8 +1124,14 @@ private fun ExpectationCard(e: AppChangelog.Expectation) {
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Text(e.title, style = NoopType.headline, color = Palette.textPrimary)
-                Text(e.body, style = NoopType.subhead, color = Palette.textSecondary)
+                Text(
+                    tr(e.title).replaceFirstChar { first ->
+                        if (first.isLowerCase()) first.titlecase() else first.toString()
+                    },
+                    style = NoopType.headline,
+                    color = Palette.textPrimary,
+                )
+                Text(tr(e.body), style = NoopType.subhead, color = Palette.textSecondary)
             }
         }
     }

@@ -138,7 +138,12 @@ fun LabBookScreen(vm: AppViewModel) {
         scope.launch {
             val summary = withContext(Dispatchers.IO) {
                 runCatching { LabMarkerCsvImport.importCsv(context, uri, vm.repo) }
-                    .getOrElse { ImportSummary.failure("Lab Book CSV", it.message ?: "failed") }
+                    .getOrElse {
+                        ImportSummary.failure(
+                            "Lab Book CSV",
+                            tr("CSV import failed: %s").format(it.message ?: tr("Unknown error")),
+                        )
+                    }
             }
             // Mirror into the exported strap log (issue #421 parity): counts only on
             // success, the human reason on failure — never a file name, path or value.
@@ -197,12 +202,11 @@ fun LabBookScreen(vm: AppViewModel) {
                     }
                 }
                 Text(
-                    tr("It's a notebook, not a lab. NOOP lines up the numbers you enter. It doesn't test, ") +
-                        tr("read, or judge them. Not medical advice."),
+                    tr("It's a notebook, not a lab. NOOP lines up the numbers you enter. It doesn't test, read, or judge them. Not medical advice."),
                     style = NoopType.subhead,
                     color = Palette.textSecondary,
                 )
-                PrimaryActionButton("Add a reading", Icons.Filled.Add) { showEditor = true }
+                PrimaryActionButton(tr("Add a reading"), Icons.Filled.Add) { showEditor = true }
             }
         }
         }
@@ -226,10 +230,7 @@ fun LabBookScreen(vm: AppViewModel) {
                     Text(tr("Import readings"), style = NoopType.headline, color = Palette.textPrimary, modifier = Modifier.weight(1f))
                 }
                 Text(
-                    tr("Bring in a markers CSV (date, marker, value, unit). Names that match the catalog ") +
-                        tr("fold onto your existing markers; anything else comes in as a custom marker. ") +
-                        "Rows that can't be read are skipped and counted, never guessed. Everything " +
-                        "you import stays on this phone.",
+                    tr("Import a CSV file (date, marker, value, unit). Known names match catalog markers. Other names become custom markers. Unreadable rows are skipped and counted. Everything stays on this phone."),
                     style = NoopType.subhead,
                     color = Palette.textSecondary,
                 )
@@ -259,9 +260,7 @@ fun LabBookScreen(vm: AppViewModel) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(tr("Keep your own numbers here"), style = NoopType.headline, color = Palette.textPrimary)
                         Text(
-                            tr("Type in a blood-pressure reading or a cholesterol value from your last appointment. ") +
-                                tr("It stays on this phone, and over time you'll see how it lines up with your sleep, ") +
-                                "heart rate and recovery.",
+                            tr("Enter a blood pressure or cholesterol reading from your last appointment. Over time, you can view it alongside your sleep, heart rate and recovery."),
                             style = NoopType.subhead,
                             color = Palette.textSecondary,
                         )
@@ -272,8 +271,8 @@ fun LabBookScreen(vm: AppViewModel) {
                 for (category in orderedCategories(markers)) {
                     val keys = markerKeys(markers, category)
                     SectionHeader(
-                        title = category.displayName,
-                        overline = if (keys.size == 1) tr("1 marker") else "${keys.size} markers",
+                        title = tr(category.displayName),
+                        overline = if (keys.size == 1) tr("1 marker") else tr("%d markers").format(keys.size),
                     )
                     for (key in keys) {
                         MarkerRow(key = key, readings = readingsFor(markers, key)) { detailKey = key }
@@ -287,10 +286,7 @@ fun LabBookScreen(vm: AppViewModel) {
         item {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
-                tr("Lab Book is a private notebook, not a medical service. NOOP stores and lines up the numbers ") +
-                    tr("you enter. It doesn't test, read, diagnose, or advise. Your records never leave this phone; ") +
-                    "there's no account or cloud, so it isn't \"HIPAA-covered.\" Always rely on your doctor or " +
-                    "pharmacist to interpret results.",
+                tr("Ask your doctor or pharmacist to interpret your results."),
                 style = NoopType.footnote,
                 color = Palette.textTertiary,
             )
@@ -349,7 +345,8 @@ private fun MarkerRow(key: String, readings: List<LabMarkerRow>, onClick: () -> 
     NoopCard(modifier = Modifier.clickable(onClick = onClick)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(displayName(key), style = NoopType.headline, color = Palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val name = MarkerCatalog.definition(key)?.displayName?.let(::tr) ?: displayName(key)
+                Text(name, style = NoopType.headline, color = Palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(lastTakenCaption(latest), style = NoopType.footnote, color = Palette.textTertiary)
             }
             if (numeric.size > 1) {
@@ -610,7 +607,7 @@ private fun LabBookDisclaimerSheet(onDismiss: () -> Unit) {
             DisclaimerBullet("NOOP never decides whether a value is \"normal,\" \"high,\" or \"low.\" Any reference range shown is exactly what you typed from your own report.")
             DisclaimerBullet("Your records never leave this phone. There's no account, no cloud, no NOOP server. Because NOOP is an independent app you run yourself (not a healthcare provider), it isn't \"HIPAA-covered,\" and that protection doesn't apply here; the safety comes from the data being local-only and yours.")
             DisclaimerBullet("Always rely on your doctor, pharmacist, or a qualified professional to interpret results and make decisions. If a number worries you, talk to them, not to an app.")
-            PrimaryActionButton("Got it", Icons.Filled.Check, onClick = onDismiss)
+            PrimaryActionButton(tr("Got it"), Icons.Filled.Check, onClick = onDismiss)
         }
     }
 }
@@ -625,7 +622,7 @@ private fun DisclaimerBullet(text: String) {
                 .clip(RoundedCornerShape(50))
                 .background(Palette.metricCyan),
         )
-        Text(text, style = NoopType.subhead, color = Palette.textSecondary)
+        Text(tr(text), style = NoopType.subhead, color = Palette.textSecondary)
     }
 }
 
@@ -658,9 +655,9 @@ private val LAB_SIGNALS = listOf(
 
 private fun countLine(markers: List<LabMarkerRow>): String {
     val keys = markers.map { it.markerKey }.toSet().size
-    val markerWord = if (keys == 1) tr("marker") else tr("markers")
-    val readingWord = if (markers.size == 1) tr("reading") else tr("readings")
-    return "$keys $markerWord tracked · ${markers.size} $readingWord"
+    val markerCount = if (keys == 1) tr("1 marker tracked") else tr("%d markers tracked").format(keys)
+    val readingCount = if (markers.size == 1) tr("1 reading") else tr("%d readings").format(markers.size)
+    return "$markerCount · $readingCount"
 }
 
 private fun displayName(key: String): String =
@@ -690,7 +687,7 @@ private fun latestLabel(row: LabMarkerRow?, key: String): String {
 }
 
 private fun lastTakenCaption(row: LabMarkerRow?): String =
-    if (row == null) tr("no readings yet") else "last taken ${labDayLabel(row.takenAt)}"
+    if (row == null) tr("no readings yet") else tr("Last taken %s").format(labDayLabel(row.takenAt))
 
 private fun formatValue(v: Double, key: String): String {
     val decimals = MarkerCatalog.definition(key)?.decimals ?: 1
@@ -773,7 +770,7 @@ private fun pearson(xy: List<Pair<Double, Double>>): LabCorrelation? {
     return LabCorrelation(r, n)
 }
 
-private val labDayFmt = SimpleDateFormat("d MMM yyyy", Locale.US)
+private val labDayFmt = SimpleDateFormat("d MMM yyyy", Locale.getDefault())
 private fun labDayLabel(epochSeconds: Long): String = labDayFmt.format(Date(epochSeconds * 1000L))
 
 /** "yyyy-MM-dd" parser + "d MMM yyyy" render, both pinned to UTC, so a stored day key renders the same

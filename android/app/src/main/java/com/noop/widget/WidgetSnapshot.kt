@@ -52,7 +52,10 @@ object WidgetSnapshotStore {
             GlanceAppWidgetManager(app).getGlanceIds(NoopGlanceWidget::class.java)
         }.getOrDefault(emptyList())
         if (ids.isEmpty()) return
-        runCatching { NoopGlanceWidget().updateAll(app) }
+        runCatching {
+            NoopGlanceWidget().updateAll(app)
+            NoopLiveGlanceWidget().updateAll(app)
+        }
     }
 
     fun save(context: Context, snap: WidgetSnapshot) {

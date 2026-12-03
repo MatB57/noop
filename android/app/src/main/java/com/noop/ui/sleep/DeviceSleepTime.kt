@@ -15,7 +15,6 @@ internal data class DeviceSleepTime(
 )
 
 private val sleepClockFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.US)
-private val sleepDateFormatter = DateTimeFormatter.ofPattern("EEE d MMM", Locale.US)
 
 internal fun deviceSleepTime(
     onsetEpochSec: Long,
@@ -33,8 +32,13 @@ internal fun deviceSleepTime(
     )
 }
 
-internal fun deviceSleepDateLabel(epochSec: Long, zone: ZoneId = ZoneId.systemDefault()): String =
-    sleepDateFormatter.withZone(zone).format(Instant.ofEpochSecond(epochSec))
+internal fun deviceSleepDateLabel(
+    epochSec: Long,
+    zone: ZoneId = ZoneId.systemDefault(),
+    locale: Locale = Locale.getDefault(),
+): String = DateTimeFormatter.ofPattern("EEE d MMM", locale)
+    .withZone(zone)
+    .format(Instant.ofEpochSecond(epochSec))
 
 private fun utcOffsetLabel(offsetId: String): String =
     if (offsetId == "Z") "UTC" else "UTC$offsetId"

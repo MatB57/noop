@@ -1,5 +1,7 @@
 package com.noop.ui
 
+import android.text.format.DateFormat
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -37,6 +39,9 @@ import com.noop.analytics.WeeklyDigestEngine
 import com.noop.analytics.WeeklyMetric
 import com.noop.analytics.WeeklyMetricSummary
 import com.noop.data.DailyMetric
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -139,10 +144,6 @@ fun WeeklyDigestScreen(vm: AppViewModel) {
 }
 
 // MARK: - Shared content
-
-private val MONTHS = arrayOf(
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-)
 
 private val DISPLAY_ORDER = listOf(
     WeeklyMetric.CHARGE, WeeklyMetric.EFFORT, WeeklyMetric.REST, WeeklyMetric.HRV, WeeklyMetric.RHR,
@@ -282,15 +283,16 @@ private fun DeltaChip(s: WeeklyMetricSummary) {
 
 // MARK: - Formatting
 
-private fun weekRangeLabel(digest: WeeklyDigest): String =
-    "${shortDate(digest.weekStart)}-${shortDate(digest.weekEnd)}"
-
-/** "Jun 8" from "2026-06-08", via the engine's own pure parse (no Calendar). */
-private fun shortDate(ymd: String): String {
-    val p = WeeklyDigestEngine.parseYMD(ymd) ?: return ymd
-    val name = if (p[1] in 1..12) MONTHS[p[1] - 1] else p[1].toString()
-    return "$name ${p[2]}"
+private fun weekRangeLabel(digest: WeeklyDigest): String {
+    val locale = Locale.getDefault()
+    val format = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "MMMd"), locale)
+    val start = shortDate(digest.weekStart, format)
+    val end = shortDate(digest.weekEnd, format)
+    return "$start – $end"
 }
+
+private fun shortDate(ymd: String, format: DateTimeFormatter): String =
+    runCatching { LocalDate.parse(ymd).format(format) }.getOrDefault(ymd)
 
 internal fun meanText(s: WeeklyMetricSummary, effortScale: EffortScale): String {
     if (s.thisWeek.n == 0) return "—"

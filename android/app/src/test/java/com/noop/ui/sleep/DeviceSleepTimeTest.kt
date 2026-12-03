@@ -2,7 +2,10 @@ package com.noop.ui.sleep
 
 import java.time.Instant
 import java.time.ZoneId
+import java.util.Locale
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DeviceSleepTimeTest {
@@ -39,6 +42,16 @@ class DeviceSleepTimeTest {
     fun dateLabelUsesThePhoneZoneForTheSameInstant() {
         val instant = Instant.parse("2026-09-11T00:25:00Z").epochSecond
 
-        assertEquals("Thu 10 Sep", deviceSleepDateLabel(instant, ZoneId.of("America/Los_Angeles")))
+        assertEquals("Thu 10 Sep", deviceSleepDateLabel(instant, ZoneId.of("America/Los_Angeles"), Locale.ENGLISH))
+    }
+
+    @Test
+    fun dateLabelUsesTheSelectedLocale() {
+        val instant = Instant.parse("2026-09-11T00:25:00Z").epochSecond
+
+        val french = deviceSleepDateLabel(instant, ZoneId.of("Asia/Dubai"), Locale.FRENCH)
+
+        assertFalse(french.contains("Thu"))
+        assertTrue(french.contains("sept"))
     }
 }

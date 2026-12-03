@@ -3,7 +3,9 @@ package com.noop.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -404,8 +406,10 @@ fun CompareScreen(vm: AppViewModel) {
     val rangeCaption: String = run {
         val total = activeSeries.sumOf { it.rows.size }
         val unit = if (total == 1) tr("reading") else tr("readings")
-        val base = "$total $unit across ${activeSeries.size} · ${range.phrase}"
-        if (anyWidened) "$base · sparse widened" else base
+        val template = tr("%1\$s across %2\$s · %3\$s")
+        val seriesCount = tr("%lld series").replace("%lld", activeSeries.size.toString())
+        val base = template.format("$total $unit", seriesCount, tr(range.phrase))
+        if (anyWidened) "$base · ${tr("Range expanded for sparse data")}" else base
     }
 
     LazyScreenScaffold(
@@ -422,14 +426,20 @@ fun CompareScreen(vm: AppViewModel) {
             SectionHeader(tr("Metrics"), overline = tr("Overlay 2-4 signals"))
             NoopCard {
                 Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.horizontalScroll(rememberScrollState())) {
                         SegmentedPillControl(
                             items = CompareRange.entries.toList(),
                             selection = range,
-                            label = { it.label },
+                            label = {
+                                when (it) {
+                                    CompareRange.Month, CompareRange.Quarter, CompareRange.Half -> it.label
+                                    else -> tr(it.label)
+                                }
+                            },
                             onSelect = { range = it },
                         )
-                        Spacer(Modifier.weight(1f))
+                    }
+                    Box(Modifier.align(Alignment.End)) {
                         AddMetricMenu(
                             selectedCount = selected.size,
                             maxSelection = maxSelection,
@@ -640,7 +650,7 @@ private fun FlowChips(
                 rowChips.forEach { metric ->
                     MetricChip(
                         modifier = Modifier.weight(1f),
-                        title = metric.title,
+                        title = tr(metric.title),
                         color = colorFor(metric),
                         onRemove = { onRemove(metric) },
                     )
@@ -689,7 +699,7 @@ private fun MetricChip(
         )
         Icon(
             Icons.Filled.Close,
-            contentDescription = "Remove $title",
+            contentDescription = tr("Remove %@").replace("%@", title),
             tint = Palette.textTertiary,
             modifier = Modifier
                 .size(18.dp)
@@ -713,7 +723,11 @@ private fun OverlaySection(
     anyWidened: Boolean,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-        SectionHeader(tr("Overlay"), overline = range.phrase, trailing = "${series.size} series")
+        SectionHeader(
+            tr("Overlay"),
+            overline = tr(range.phrase),
+            trailing = tr("%lld series").replace("%lld", series.size.toString()),
+        )
         // Anchor the overlay card to the brand-green chrome world; each line keeps its own categorical
         // series colour so the overlaid lines stay distinguishable against the wash.
         NoopCard(tint = Palette.accent) {
@@ -721,9 +735,9 @@ private fun OverlaySection(
                 Overline(tr("Normalized overlay"))
                 Text(
                     if (anyWidened) {
-                        "Each line min-max normalized · sparse series widened past ${range.phrase}"
+                        tr("Each line is normalized to its own scale. The range was expanded for sparse data.")
                     } else {
-                        "Each line min-max normalized within ${range.phrase}"
+                        tr("Each line is normalized to its own scale within the selected range.")
                     },
                     style = NoopType.footnote,
                     color = Palette.textTertiary,
@@ -890,7 +904,7 @@ private fun Legend(series: List<CompareSeries>) {
                         .background(s.color),
                 )
                 Text(
-                    s.metric.title,
+                    tr(s.metric.title),
                     style = NoopType.subhead,
                     color = Palette.textPrimary,
                     maxLines = 1,
@@ -949,14 +963,15 @@ private fun CorrelationSection(series: List<CompareSeries>, range: CompareRange)
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
         SectionHeader(
             tr("How They Move Together"),
-            overline = "Pearson r · ${range.phrase}",
-            trailing = if (pairs.isEmpty()) null else "${pairs.size} pairs",
+            overline = "Pearson r · ${tr(range.phrase)}",
+            trailing = if (pairs.isEmpty()) null else tr("%lld pairs").replace("%lld", pairs.size.toString()),
         )
 
         if (pairs.isEmpty()) {
             NoopCard {
                 Text(
-                    "Not enough overlapping days between these metrics in ${range.phrase}. Widen the range.",
+                    tr("Not enough overlapping days between these metrics in %@. Widen the range.")
+                        .replace("%@", tr(range.phrase)),
                     style = NoopType.subhead,
                     color = Palette.textTertiary,
                 )

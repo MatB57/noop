@@ -293,4 +293,59 @@ class TodayExplainabilityTest {
         assertEquals("Whoop", provenanceDisplayLabel("strap-42", deviceId = "strap-42"))
         assertEquals("Whoop", provenanceDisplayLabel("my-whoop", deviceId = "strap-42"))
     }
+
+    @Test
+    fun perMetric_friendlyDeviceNameMasksMac_andKeepsComputedSourceDistinct() {
+        assertEquals(
+            "WHOOP 4.0 · NOOP",
+            provenanceDisplayLabel(
+                "whoop-C8:8D:86:8A:B7:47-noop",
+                deviceId = "whoop-C8:8D:86:8A:B7:47",
+                deviceName = "WHOOP 4.0",
+            ),
+        )
+        assertEquals(
+            "WHOOP 4.0",
+            provenanceDisplayLabel(
+                "whoop-C8:8D:86:8A:B7:47",
+                deviceId = "whoop-C8:8D:86:8A:B7:47",
+                deviceName = "WHOOP 4.0",
+            ),
+        )
+        assertEquals("Whoop", provenanceDisplayLabel(
+            "whoop-C8:8D:86:8A:B7:47", deviceId = "whoop-C8:8D:86:8A:B7:47",
+        ))
+        assertEquals("garmin", provenanceDisplayLabel("garmin-C8:8D:86:8A:B7:47"))
+    }
+
+    @Test
+    fun perMetric_activeDeviceNameDoesNotExposeMacAddress() {
+        assertEquals(
+            "Whoop",
+            provenanceDisplayLabel(
+                "strap-42",
+                deviceId = "strap-42",
+                deviceName = "C8:8D:86:8A:B7:47",
+            ),
+        )
+        assertEquals(
+            "WHOOP 4.0 · NOOP",
+            provenanceDisplayLabel(
+                "strap-42-noop",
+                deviceId = "strap-42",
+                deviceName = "WHOOP 4.0 C8:8D:86:8A:B7:47",
+            ),
+        )
+    }
+
+    @Test
+    fun perMetric_tintUsesRawSourceInsteadOfDisplayedNickname() {
+        assertEquals(Palette.accent, provenanceLabelTint("my-whoop"))
+        assertEquals(Palette.statusPositive, provenanceLabelTint("my-whoop-noop"))
+        assertEquals(Palette.metricCyan, provenanceLabelTint("apple-health"))
+        assertEquals(Palette.metricPurple, provenanceLabelTint("health-connect"))
+        assertEquals(Palette.statusPositive, provenanceLabelTint("whoop-device-noop"))
+        assertEquals(Palette.statusPositive, provenanceLabelTint("whoop-device-noop-extra"))
+    }
+
 }

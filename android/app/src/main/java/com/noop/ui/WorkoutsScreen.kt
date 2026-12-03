@@ -397,7 +397,7 @@ private fun RangeBar(
         SegmentedPillControl(
             items = WorkoutRange.entries,
             selection = range,
-            label = { it.label },
+            label = { tr(it.label) },
             onSelect = onSelect,
         )
         val unit = if (rowCount == 1) tr("session") else tr("sessions")
@@ -455,7 +455,7 @@ private fun FilterBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             FilterPillMenu(
-                title = filter.sport ?: tr("All sports"),
+                title = filter.sport?.let { tr(it) } ?: tr("All sports"),
                 active = filter.sport != null,
                 contentDescription = tr("Filter by sport"),
             ) { dismiss ->
@@ -465,7 +465,7 @@ private fun FilterBar(
                 )
                 availableSports.forEach { s ->
                     DropdownMenuItem(
-                        text = { Text(s, style = NoopType.body, color = Palette.textPrimary) },
+                        text = { Text(tr(s), style = NoopType.body, color = Palette.textPrimary) },
                         onClick = { onSport(s); dismiss() },
                     )
                 }
@@ -639,20 +639,19 @@ private fun EffortHero(
             .padding(20.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(18.dp),
-            ) {
-                Overline(tr("Typical effort"), color = Palette.effortColor)
-                Box(modifier = Modifier.size(140.dp), contentAlignment = Alignment.Center) {
-                    LiquidVessel(
-                        value = fraction,
-                        tint = Palette.effortColor,
-                        // Only slosh once a real Effort value is loaded; an empty window poses static + empty.
-                        animated = hasEffort,
-                        modifier = Modifier.size(140.dp),
-                    )
-                    if (hasEffort) {
+            if (hasEffort) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(18.dp),
+                ) {
+                    Overline(tr("Typical effort"), color = Palette.effortColor)
+                    Box(modifier = Modifier.size(140.dp), contentAlignment = Alignment.Center) {
+                        LiquidVessel(
+                            value = fraction,
+                            tint = Palette.effortColor,
+                            animated = true,
+                            modifier = Modifier.size(140.dp),
+                        )
                         // Count-up number over the vessel — white, tabular, a soft shadow for legibility,
                         // hit-transparent so the tap reaches the vessel (splash). Honours the Effort scale.
                         CountUpText(
@@ -667,20 +666,20 @@ private fun EffortHero(
                         )
                     }
                 }
+                Spacer(Modifier.width(20.dp))
             }
-            Spacer(Modifier.width(20.dp))
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(
-                    "${tr("Effort this")} ${effectiveRange.heroWord}",
+                    if (hasEffort) tr(effectiveRange.effortTitle) else tr("Workout summary"),
                     style = NoopType.headline,
                     color = Palette.textPrimary,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(Metrics.gap), modifier = Modifier.fillMaxWidth()) {
                     HeroStat(tr("Sessions"), "${rows.size}", Palette.effortColor, Modifier.weight(1f))
-                    HeroStat(tr("Active"), oneDecimal(totalTimeH) + "h", Palette.textPrimary, Modifier.weight(1f))
+                    HeroStat(tr("Active"), oneDecimal(totalTimeH) + " h", Palette.textPrimary, Modifier.weight(1f))
                 }
                 Text(
                     if (hasEffort) tr("The vessel is the average score of ONE session, not a total for the period.")
@@ -689,7 +688,7 @@ private fun EffortHero(
                     color = Palette.textSecondary,
                 )
                 Text(
-                    if (modal != null) "${tr("Mostly")} ${WorkoutEditing.displaySport(modal.sport)} (${effectiveRange.caption})."
+                    if (modal != null) "${tr("Mostly")} ${tr(WorkoutEditing.displaySport(modal.sport))} (${effectiveRange.caption})."
                     else "${tr("Logged sessions across")} ${effectiveRange.caption}.",
                     style = NoopType.footnote,
                     color = Palette.textTertiary,
@@ -814,7 +813,7 @@ private fun SportCard(g: SportGroup, zones: ZoneSummary?) {
                 )
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    WorkoutEditing.displaySport(g.sport),
+                    tr(WorkoutEditing.displaySport(g.sport)),
                     style = NoopType.headline,
                     color = Palette.textPrimary,
                     maxLines = 1,
@@ -955,7 +954,7 @@ private fun SessionsSection(
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(modifier = Modifier.weight(1f)) {
-                SectionHeader(title = tr("All Sessions"), overline = tr("Log"), trailing = "${rows.size} ${tr("total")}")
+                SectionHeader(title = tr("All Sessions"), overline = tr("Log"), trailing = "${rows.size} ${tr(if (rows.size == 1) "session" else "sessions")}")
             }
             if (anySelectable) SelectPill(selectionMode, onToggleSelectMode)
         }
@@ -1140,7 +1139,7 @@ private fun SessionRow(
 ) {
     // #64: only MANUAL / DETECTED rows are selectable — imported history is read-only.
     val selectable = WorkoutMerge.isMergeable(row)
-    val rowLabel = "${WorkoutEditing.displaySport(row.sport)}, ${dateLabel(row.startTs)}" +
+    val rowLabel = "${tr(WorkoutEditing.displaySport(row.sport))}, ${dateLabel(row.startTs)}" +
         if (selectionMode) {
             when {
                 !selectable -> ". Imported, can't be merged."
@@ -1204,7 +1203,7 @@ private fun SessionRow(
             )
             Spacer(Modifier.width(7.dp))
             Text(
-                WorkoutEditing.displaySport(row.sport),
+                tr(WorkoutEditing.displaySport(row.sport)),
                 style = NoopType.subhead,
                 color = Palette.textPrimary,
                 maxLines = 1,
@@ -1282,7 +1281,7 @@ private fun WorkoutDetailSheet(vm: AppViewModel, row: WorkoutRow, onDismiss: () 
                 )
                 Spacer(Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(WorkoutEditing.displaySport(row.sport), style = NoopType.title2, color = Palette.textPrimary)
+                    Text(tr(WorkoutEditing.displaySport(row.sport)), style = NoopType.title2, color = Palette.textPrimary)
                     Text(dateLabel(row.startTs), style = NoopType.footnote, color = Palette.textTertiary)
                 }
                 val (srcLabel, srcTint) = row.sourceBadge
@@ -1806,12 +1805,12 @@ private fun FullDivider(alpha: Float = 1f) {
 
 // MARK: - Range model
 
-private enum class WorkoutRange(val label: String, val caption: String, val days: Int?, val heroWord: String) {
-    Week("7D", tr("last 7 days"), 7, tr("week")),
-    Month("30D", tr("last 30 days"), 30, tr("month")),
-    Quarter("90D", tr("last 90 days"), 90, tr("quarter")),
-    Year("1Y", tr("last year"), 365, tr("year")),
-    All(tr("All"), tr("all time"), null, tr("log")),
+private enum class WorkoutRange(val label: String, val caption: String, val days: Int?, val effortTitle: String) {
+    Week("7D", tr("last 7 days"), 7, "Effort this week"),
+    Month("30D", tr("last 30 days"), 30, "Effort this month"),
+    Quarter("90D", tr("last 90 days"), 90, "Effort this quarter"),
+    Year("1Y", tr("last year"), 365, "Effort this year"),
+    All("All", tr("all time"), null, "Effort across all sessions"),
 }
 
 /** This range plus every larger range, ascending — the auto-expand search order. */
@@ -1965,7 +1964,7 @@ private val WorkoutRow.sourceBadge: Pair<String, Color>
 // MARK: - Formatting
 
 private val dateFmt: DateTimeFormatter =
-    DateTimeFormatter.ofPattern("d MMM yyyy", Locale.US).withZone(ZoneId.systemDefault())
+    DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault()).withZone(ZoneId.systemDefault())
 private val timeFmt: DateTimeFormatter =
     // Respect the device's 12-/24-hour locale (#337): "7:10 AM" or "19:10", not forced 24-hour.
     DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
@@ -1986,9 +1985,9 @@ private fun durationLabel(s: Double?): String {
     return if (h > 0) "${h}h ${m}m" else "${m}m"
 }
 
-private fun oneDecimal(v: Double): String = String.format(Locale.US, "%.1f", v)
+private fun oneDecimal(v: Double): String = String.format(Locale.getDefault(), "%.1f", v)
 
-private fun grouped(v: Double): String = String.format(Locale.US, "%,d", v.roundToInt())
+private fun grouped(v: Double): String = String.format(Locale.getDefault(), "%,d", v.roundToInt())
 
 // MARK: - Sport icons (Material equivalents of the SF Symbols used on macOS)
 

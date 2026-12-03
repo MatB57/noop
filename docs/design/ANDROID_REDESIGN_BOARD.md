@@ -79,10 +79,10 @@ Fond graphite, grandes valeurs, cartes charbon sans filets bleu marine, anneaux 
 
 | Rôle | Token recommandé | Cible sombre | Usage |
 |---|---|---|---|
-| Fond d'écran | `surfaceBase` | `#171B20` | Canvas principal; légère variation graphite admise. |
-| Surface élevée | `surfaceRaised` | `#292D32` | Carte principale, sans filet décoratif. |
-| Contrôle / rangée | `surfaceInset` | `#3A3F45` | Bouton secondaire, état sélectionné, ligne interactive. |
-| Séparateur | `hairline` / `hairlineStrong` | `#343A40` / `#454B51` | Séparation nécessaire seulement, jamais contour de chaque carte. |
+| Fond d'écran | `surfaceBase` | `#111315` | Canvas principal; légère variation graphite admise. |
+| Surface élevée | `surfaceRaised` | `#202325` | Carte principale, sans filet décoratif. |
+| Contrôle / rangée | `surfaceInset` | `#34383B` | Bouton secondaire, état sélectionné, ligne interactive. |
+| Séparateur | `hairline` / `hairlineStrong` | `#303437` / `#4A4E51` | Séparation nécessaire seulement, jamais contour de chaque carte. |
 | Texte principal | `textPrimary` | `#F7F8F9` | Titres, chiffres. |
 | Texte secondaire | `textSecondary` | `#B8BDC2` | Corps et libellés secondaires. |
 | Texte tertiaire | `textTertiary` | `#9BA1A7` | Axes et provenance non critique. |
@@ -99,7 +99,7 @@ Les valeurs sont estimées visuellement depuis les captures et sont des cibles d
 | Élément | Valeur existante | Usage |
 |---|---|---|
 | Titre d'écran | `NoopType.title1` 28 sp Bold | Titre du jour / écran. |
-| Titre de carte | `NoopType.title2` 22 sp SemiBold, ou `Overline` (`NoopType.overline`, tracking `overlineTracking` 1.4) | `Overline` MAJUSCULES pour les titres de cartes (« SOMMEIL DE CE SOIR »). |
+| Titre de carte | `NoopType.title2` 24 sp SemiBold, ou `Overline` (`NoopType.overline`, tracking `overlineTracking` 1.4) | `Overline` MAJUSCULES pour les titres de cartes (« SOMMEIL DE CE SOIR »). |
 | Corps | `NoopType.body` 15 sp | Descriptions. |
 | Légende | `NoopType.caption` 12 sp / `footnote` 11 sp | Provenance, axes. |
 | Gros chiffres | `NoopType.number(sp, weight)`, `bodyNumber`, `captionNumber` (`tnum`) | Scores, heures. Chiffres tabulaires obligatoires. |
@@ -112,15 +112,17 @@ Les valeurs sont estimées visuellement depuis les captures et sont des cibles d
 
 ### 2.5 Contraste, Material 3, accessibilité
 
-Ratios **indicatifs** (calculés à la main sur `DarkTokens`, **À valider** avec un outil de contraste avant livraison) :
+Ratios calculés à partir des tokens courants avec la formule de luminance relative sRGB WCAG 2.1. Ils couvrent les surfaces neutres; le texte blanc sur les anneaux/dégradés et les composants colorés reste à inspecter visuellement sur appareil.
 
-| Paire | Ratio approx. | Verdict |
-|---|---|---|
-| `textPrimary` sur `surfaceBase` | > 15:1 | OK |
-| `textSecondary` sur `surfaceRaised` | ≈ 8:1 | OK |
-| `textTertiary` `#8A94A4` sur `surfaceRaised` `#25292C` | ≈ 4,7:1 | Limite AA texte normal ; réservé aux légendes non critiques. |
-| `accent` sur `surfaceBase` | ≈ 6,5:1 | OK |
-| `statusWarning` sur `surfaceRaised` | ≈ 6:1 | OK |
+| Paire | Ratio calculé | Verdict |
+|---|---:|---|
+| Sombre : `textPrimary` `#F7F8F9` sur `surfaceBase` `#111315` | 17,51:1 | Conforme AA |
+| Sombre : `textSecondary` `#B8BDC2` sur `surfaceRaised` `#202325` | 8,35:1 | Conforme AA |
+| Sombre : `textTertiary` `#9BA1A7` sur `surfaceRaised` `#202325` | 6,06:1 | Conforme AA |
+| Sombre : `accent` `#FFD43B` sur `surfaceBase` `#111315` | 13,06:1 | Conforme AA |
+| Clair : `textTertiary` `#565F6E` sur `surfaceBase` `#EAE3D4` | 5,05:1 | Conforme AA |
+| Clair : `textTertiary` `#565F6E` sur `surfaceRaised` `#FFFFFF` | 6,45:1 | Conforme AA |
+| Clair : `textTertiary` `#565F6E` sur `surfaceInset` `#DFD8C8` | 4,54:1 | Conforme AA, marge faible |
 | Texte blanc sur anneau/dégradé | non mesuré | **À valider** |
 
 Règles :
@@ -796,6 +798,25 @@ Source de textes existants à réutiliser : `ScoreState.noteText`-like (`ScoreSt
 - L'artefact `NOOP-v8.2.19.apk` (19 442 237 octets, SHA-256 `32fbb2b5c577d036996dd8cba030aec610673a063f730c74f4f31ba57234cdac`) issu de ce job vérifié a été publié manuellement comme release latest : [`v8.2.19`](https://github.com/MatB57/noop/releases/tag/v8.2.19) · [APK Android](https://github.com/MatB57/noop/releases/download/v8.2.19/NOOP-v8.2.19.apk).
 - Le programme de sommeil hebdomadaire affiche le coucher conseillé selon les réveils, les jours actifs et exceptions déjà persistés, ainsi que le mode partagé « Atteindre mon besoin / Améliorer mon sommeil » (+60 min de temps au lit). Les recommandations restent consultatives; une route `sleep_planner` dédiée n'est pas livrée.
 - Aucun écran n'a été inspecté sur le téléphone. Installation, données réelles, navigation, synchronisation et TalkBack restent à valider sur appareil.
+
+### Patch candidat après v8.2.19, non publié
+
+Branche locale `fix/android-redesign-quality`. Les éléments suivants sont des corrections préparées, pas encore validées par CI ni incluses dans une release :
+
+La PR #25 est en brouillon et inclut aussi les corrections Santé et Alarmes listées ci-dessous. GitHub n'a pas créé de checks Android pour son commit; le lancement manuel échoue en HTTP 422 « Actions has been disabled », malgré un statut d'Actions activées côté API. Le dépôt implicite de gh résout ParthJadhav/noop; le dispatch a aussi été tenté explicitement sur MatB57/noop et renvoie la même erreur. Vérifier [les réglages Actions du dépôt](https://github.com/MatB57/noop/settings/actions), puis relancer les checks.
+
+- Today Effort partage désormais une seule règle entre l'anneau et la tuile; les tests couvrent la valeur live, la valeur persistée, le zéro réel et l'absence.
+- Le héros Sommeil suit le jour sélectionné; l'absence ne devient pas zéro; le Rest des tuiles utilise le composite commun, avec provenance résolue et date indépendante du fuseau.
+- Tendances utilise un tiret pour l'absence, nomme la plage des moyennes correctement et donne à chaque graphe sa fenêtre effective lorsqu'elle s'élargit.
+- Santé retire la pastille de confiance non prouvée et n'attribue plus toutes les données au bracelet.
+- Alarmes : le texte indique une demande d'envoi, jamais un armement confirmé; l'alarme du téléphone reste le secours.
+- Navigation : libellés de barre en 12 sp; le lien Tendances de la boîte d’actualités a une route enfant avec X, tandis que l’onglet racine reste sans X.
+- Les sélections de jour affichées comme « CALIBRATING » exigent maintenant au moins une nuit avec HRV valide; sans preuve de calibration, le badge est absent. La confiance SOLID n’est montrée que pour une récupération propre au jour affiché.
+- Tendances affiche une série Sleep Performance sur sept nuits avec % et jours, sans interpolation des nuits absentes; les barres Charge utilisent la couleur Charge, et les états de fenêtre élargie sont en 12 sp.
+- Les réglages gardent leur catégorie ouverte après recréation, proposent les raccourcis Notifications et Sources de données, et regroupent le recalibrage Charge dans Avancé. Les changements de racine dépilent vers l’onglet choisi au lieu de restaurer son ancien enfant.
+- Sommeil : répartition des stades sur deux lignes, avec barre colorée et reste hachuré; aucun repère d’habitude n’est inventé faute de plage personnelle valide dans ce modèle.
+- Accessibilité clair : `textTertiary` passe de `#7C8696` à `#565F6E`, soit 4,54:1 au minimum sur les surfaces neutres claires.
+- Suite à faire : CI complète, build signé, puis mise à jour du `versionName` et du `versionCode` avant toute publication. L'installation et le rendu Compose restent à contrôler sur téléphone.
 
 ### 9.2 Composants et interfaces UI (petits fichiers, sous `android/app/src/main/java/com/noop/ui/`)
 

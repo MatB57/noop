@@ -13,16 +13,13 @@ translated from that verified implementation; they are not invented here.
 
 ## Status — read this first
 
-> **This project has NOT been compiled or run on a device.** It was authored without a
-> JDK or Android SDK available, against a written contract, so the modules fit together
-> by construction rather than by a green build. Treat the first `./gradlew assembleDebug`
-> as the real compile check, and treat the first on-strap session as the real protocol
-> check.
+The Android project builds locally. On 3 December 2026, both `demoDebug` and `fullDebug`
+compiled and assembled, and each variant passed all 2,420 unit tests. This verifies the
+local source and test suites, not a signed release or the live app on a phone.
 
-In particular, **the BLE layer must be validated on real hardware** — a phone with
-Bluetooth and an actual WHOOP strap. The bond trick (one confirmed write to the command
-characteristic), the realtime HR stream, the historical (type-47) offload, and the haptic
-buzz cannot be exercised in an emulator. See the **Verification checklist** at the bottom.
+**The BLE layer still requires validation on real hardware** with a phone and a WHOOP
+strap. Bonding, realtime HR streaming, historical (type-47) offload, and haptic commands
+cannot be fully exercised in an emulator. See the **Verification checklist** at the bottom.
 
 ---
 

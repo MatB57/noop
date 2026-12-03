@@ -287,6 +287,7 @@ private fun StressHeroCard(model: StressModel, onBreathe: () -> Unit, modifier: 
     val bandColor = StressRamp.color(model.score)
     // The vessel fills on the SAME 0–3 scale the score uses (score / 3 → 0..1), tinted by the live band.
     val fraction = (model.score / 3.0).coerceIn(0.0, 1.0)
+    val bandTitle = tr(model.band.title)
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -304,7 +305,7 @@ private fun StressHeroCard(model: StressModel, onBreathe: () -> Unit, modifier: 
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Overline(tr("Stress monitor"), modifier = Modifier.weight(1f))
-                StatePill(model.band.title, tone = model.band.tone, showsDot = true)
+                StatePill(bandTitle, tone = model.band.tone, showsDot = true)
             }
 
             // The liquid vessel + the count-up value rolled over it, with "of 3" + the band word beside.
@@ -320,7 +321,7 @@ private fun StressHeroCard(model: StressModel, onBreathe: () -> Unit, modifier: 
                         .size(112.dp)
                         .semantics {
                             contentDescription =
-                                "Stress ${String.format(Locale.US, "%.1f", model.score)} of 3, ${model.band.title}"
+                                "Stress ${String.format(Locale.getDefault(), "%.1f", model.score)} ${tr("of 3")}, $bandTitle"
                         },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -334,7 +335,7 @@ private fun StressHeroCard(model: StressModel, onBreathe: () -> Unit, modifier: 
                     // hit-transparent so the tap reaches the vessel (splash). Mirrors HeroScoreVessel.
                     CountUpText(
                         value = model.score,
-                        format = { String.format(Locale.US, "%.1f", it) },
+                        format = { String.format(Locale.getDefault(), "%.1f", it) },
                         style = NoopType.number(30f, weight = FontWeight.Bold)
                             .copy(shadow = Shadow(color = Color.Black.copy(alpha = 0.5f), offset = Offset(0f, 1f), blurRadius = 6f)),
                         color = Color.White,
@@ -348,7 +349,7 @@ private fun StressHeroCard(model: StressModel, onBreathe: () -> Unit, modifier: 
                 ) {
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(
-                            model.band.title,
+                            bandTitle,
                             style = NoopType.display(30f),
                             color = bandColor,
                         )
@@ -489,7 +490,7 @@ private fun StressAdvancedCard(
                         StatTile(
                             modifier = m,
                             label = tr("Autonomic balance (LF/HF)"),
-                            value = String.format(Locale.US, "%.1f", ratio),
+                            value = String.format(Locale.getDefault(), "%.1f", ratio),
                             caption = tr("Sympathetic vs parasympathetic tone from frequency-domain HRV. Higher leans sympathetic (stress-ward)."),
                             accent = StressRamp.STEADY,
                         )
@@ -548,7 +549,12 @@ private fun StressDaytimeSection(
                     val peakLevel = peak?.level
                     if (peak != null && peakLevel != null) {
                         Text(
-                            "peak ${String.format(Locale.US, "%.1f", peakLevel)} · ${hourLabel(peak.hour)}",
+                            String.format(
+                                if (Locale.getDefault().language == "fr") Locale.FRANCE else Locale.US,
+                                tr("peak %1\$.1f · %2\$s"),
+                                peakLevel,
+                                hourLabel(peak.hour),
+                            ),
                             style = NoopType.captionNumber,
                             color = StressRamp.color(peakLevel),
                         )
@@ -808,7 +814,7 @@ private fun DaytimeStressLine(hours: List<DaytimeStress.HourPoint>) {
 private fun daytimeLineDescription(hours: List<DaytimeStress.HourPoint>): String {
     val scored = hours.mapNotNull { p -> p.level?.let { p.hour to it } }
     if (scored.isEmpty()) return tr("No intraday stress data yet today.")
-    val parts = scored.map { "${it.first}:00 ${String.format(Locale.US, "%.1f", it.second)}" }
+    val parts = scored.map { "${it.first}:00 ${String.format(Locale.getDefault(), "%.1f", it.second)}" }
     return tr("Hourly stress today: ") + parts.joinToString(", ")
 }
 
@@ -893,7 +899,7 @@ private fun TimeInBandRow(band: StressTotalsBand, hours: Int, total: Double) {
 private fun timelineTrailing(day: DaytimeStress.Result): String {
     val n = day.scored.size
     val mean = day.dayMean ?: return "${n}h"
-    return tr("avg ") + String.format(Locale.US, "%.1f", mean) + " · ${n}h"
+    return tr("avg ") + String.format(Locale.getDefault(), "%.1f", mean) + " · ${n}h"
 }
 
 /**
@@ -929,9 +935,10 @@ private fun SustainedBreatheCard(day: DaytimeStress.Result, onBreathe: () -> Uni
     }
 }
 
-/** "6 am" / "2 pm" style hour-of-day label. */
+/** Compact hour-of-day label for the stress timeline. */
 private fun hourLabel(hour: Int): String {
     val h = ((hour % 24) + 24) % 24
+    if (Locale.getDefault().language == "fr") return "$h\u00a0h"
     val ampm = if (h < 12) "am" else "pm"
     val h12 = if (h % 12 == 0) 12 else h % 12
     return "$h12 $ampm"
@@ -948,8 +955,8 @@ private fun StressTiles(model: StressModel) {
             StatTile(
                 modifier = m,
                 label = tr("Stress"),
-                value = String.format(Locale.US, "%.1f", model.score),
-                caption = "of 3 · ${model.band.title}",
+                value = String.format(Locale.getDefault(), "%.1f", model.score),
+                caption = "${tr("of 3")} · ${tr(model.band.title)}",
                 accent = StressRamp.color(model.score),
             )
         },
@@ -1062,7 +1069,7 @@ private fun StressTrendSection(model: StressModel, modifier: Modifier = Modifier
                             )
                         }
                         Text(
-                            tr("avg ") + String.format(Locale.US, "%.1f", avg),
+                            tr("avg ") + String.format(Locale.getDefault(), "%.1f", avg),
                             style = NoopType.captionNumber,
                             color = Palette.textSecondary,
                         )
@@ -1076,8 +1083,8 @@ private fun StressTrendSection(model: StressModel, modifier: Modifier = Modifier
                     )
                     HorizontalDivider(color = Palette.hairline)
                     Row(modifier = Modifier.fillMaxWidth()) {
-                        TrendFooterItem(tr("Today"), String.format(Locale.US, "%.1f", model.score))
-                        TrendFooterItem(tr("Average"), String.format(Locale.US, "%.1f", avg))
+                        TrendFooterItem(tr("Today"), String.format(Locale.getDefault(), "%.1f", model.score))
+                        TrendFooterItem(tr("Average"), String.format(Locale.getDefault(), "%.1f", avg))
                         TrendFooterItem(tr("Days"), points.size.toString())
                     }
                 }
@@ -1169,7 +1176,7 @@ private fun androidx.compose.foundation.layout.RowScope.BandLegend(range: String
                 .background(color),
         )
         Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(label, style = NoopType.captionNumber, color = Palette.textPrimary)
+            Text(tr(label), style = NoopType.captionNumber, color = Palette.textPrimary)
             Text(range, style = NoopType.footnote, color = Palette.textTertiary)
         }
     }

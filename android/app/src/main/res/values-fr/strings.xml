@@ -3,7 +3,20 @@
     <!-- French (fr). App name stays untranslated (brand). Nav terms mirror the iOS French pass where
          one exists, so the two platforms read the same. -->
     <string name="app_name">NOOP</string>
-    <string name="widget_description">Repos, Charge et Effort du jour, avec la fréquence cardiaque en direct et la batterie du bracelet en un coup d\'œil.</string>
+    <string name="widget_description">Scores du jour : repos, charge et effort, fréquence cardiaque et batterie du bracelet.</string>
+    <string name="widget_rest">REPOS</string>
+    <string name="widget_charge">CHARGE</string>
+    <string name="widget_effort">EFFORT</string>
+    <string name="widget_connected">Connect&#233;</string>
+    <string name="widget_not_connected">Ouvrez NOOP pour vous connecter</string>
+    <string name="widget_live_name">Bracelet en direct</string>
+    <string name="widget_live_description">Fréquence cardiaque, batterie, connexion et dernière mise à jour du bracelet.</string>
+    <string name="widget_live_hr">%1$d bpm</string>
+    <string name="widget_live_hr_empty">Fréquence cardiaque indisponible</string>
+    <string name="widget_live_battery">Batterie : %1$d %%</string>
+    <string name="widget_live_battery_empty">Batterie ?</string>
+    <string name="widget_live_connected">Connect?</string>
+    <string name="widget_live_not_connected">Ouvrez NOOP pour vous connecter</string>
     <string name="widget_error">Le widget NOOP n\'a pas pu s\'afficher — il se rétablira à la prochaine mise à jour.</string>
 
     <!-- Navigation: bottom-bar tabs, the More page rows, and the top-bar screen titles. These are the

@@ -101,12 +101,11 @@ fun FusedRecordScreen(
     var comparing by remember { mutableStateOf<FusedRow?>(null) }
 
     val isMultiSource = record.contributingSourceCount > 1
-    val deviceNoun = "this device"
-
     val subtitle = if (isMultiSource) {
-        "$dayLabel · best signal per metric, from ${record.contributingSourceCount} sources. Everything stays on $deviceNoun."
+        "${tr(dayLabel)} · ${tr("Best signal per metric, from %@ sources. Everything stays on this device.")
+            .replace("%@", record.contributingSourceCount.toString())}"
     } else {
-        "$dayLabel · your record, on $deviceNoun."
+        "${tr(dayLabel)} · ${tr("Your record, on this device.")}"
     }
 
     ScreenScaffold(title = tr("Your Data, Fused"), subtitle = subtitle, modifier = modifier) {
@@ -137,7 +136,7 @@ fun FusedRecordScreen(
             }
         }
 
-        PrivacyNote(deviceNoun)
+        PrivacyNote()
         DisclaimerNote()
     }
 
@@ -150,7 +149,7 @@ fun FusedRecordScreen(
 @Composable
 private fun DayBadgeRow(owner: FusionSource?) {
     val text = if (owner != null) {
-        "Today's scores owned by ${owner.displayName}"
+        tr("Today's scores owned by %@").replace("%@", tr(owner.displayName))
     } else {
         tr("Scores still calibrating, no single day-owner yet")
     }
@@ -177,7 +176,7 @@ private fun DayBadgeRow(owner: FusionSource?) {
 }
 
 @Composable
-private fun PrivacyNote(deviceNoun: String) {
+private fun PrivacyNote() {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -192,7 +191,7 @@ private fun PrivacyNote(deviceNoun: String) {
             modifier = Modifier.size(13.dp),
         )
         Text(
-            "Fused on $deviceNoun. Nothing leaves it: no account, no cloud.",
+            tr("Fused on this device. Nothing leaves it: no account, no cloud."),
             style = NoopType.footnote,
             color = Palette.textTertiary,
         )
@@ -228,7 +227,7 @@ private fun FusedMetricRow(
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
-                onClickLabel = "Compare sources",
+                onClickLabel = tr("Compare sources"),
             ) { onCompare() }
     } else {
         Modifier.fillMaxWidth()
@@ -245,7 +244,7 @@ private fun FusedMetricRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                row.label,
+                tr(row.label),
                 style = NoopType.headline,
                 color = Palette.textPrimary,
                 modifier = Modifier.weight(1f),
@@ -353,7 +352,7 @@ private fun ConflictCompareDialog(row: FusedRow, onDismiss: () -> Unit) {
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(Metrics.gap),
             ) {
-                SectionHeader(title = row.label, overline = tr("Sources differ"))
+                SectionHeader(title = tr(row.label), overline = tr("Sources differ"))
                 Text(
                     tr("Your bands report different numbers. Here's every source, and the one NOOP is using."),
                     style = NoopType.subhead,

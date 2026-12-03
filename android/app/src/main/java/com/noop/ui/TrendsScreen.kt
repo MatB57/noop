@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -70,7 +71,7 @@ import kotlin.math.roundToInt
 // bar strip over the same window, with a short note pointing at the macOS calendar view.
 
 @Composable
-fun TrendsScreen(vm: AppViewModel, onOpenSleep: () -> Unit = {}) {
+fun TrendsScreen(vm: AppViewModel, onOpenSleep: () -> Unit = {}, onClose: (() -> Unit)? = null) {
     // Reactive cache (oldest → newest) as the immediate backing.
     val reactiveDays by vm.recentDays.collectAsStateWithLifecycle()
 
@@ -149,6 +150,13 @@ fun TrendsScreen(vm: AppViewModel, onOpenSleep: () -> Unit = {}) {
     LazyScreenScaffold(
         title = tr("Trends"),
         subtitle = tr("The thread of you over time."),
+        leading = onClose?.let { close ->
+            {
+                IconButton(onClick = close) {
+                    Icon(Icons.Filled.Close, contentDescription = tr("Close"), tint = Palette.textPrimary)
+                }
+            }
+        },
         // LIQUID SKY BACKDROP (the pilot pattern — LiquidScreenSky.kt): the time-of-day liquid sky settles
         // into the theme canvas behind the header + top rows, full-bleed via the scaffold's topBackground
         // plumbing. Static (LiquidSkyStatic, inside the helper) — never an animated sky behind a scrolling
@@ -184,7 +192,7 @@ fun TrendsScreen(vm: AppViewModel, onOpenSleep: () -> Unit = {}) {
                 }
                 Text(
                     recovery.caption,
-                    style = NoopType.footnote,
+                    style = NoopType.caption,
                     color = if (recovery.widened) Palette.statusWarning else Palette.textTertiary,
                 )
             }
@@ -203,15 +211,15 @@ fun TrendsScreen(vm: AppViewModel, onOpenSleep: () -> Unit = {}) {
             }
         }
 
-        // --- Week in review , the Charge / Effort / Rest trio in NOOP's pip language (PipBar +
-        // CountUpText), mirroring the iOS TrendsView.weekInReview card. White count-up numbers over
-        // segmented count-up bars; self-hides when none of the three carry a window mean. ---
+        // --- Averages over the selected range: Charge / Effort / Rest in NOOP's pip language
+        // (PipBar + CountUpText). Self-hides when none of the three carry a window mean. ---
         item {
             WeekInReviewCard(
                 charge = recovery,
                 effort = strain,
                 rest = rest,
                 effortScale = effortScale,
+                rangeLabel = range.subtitle,
                 modifier = Modifier.staggeredAppear(index = 2),
             )
         }
@@ -261,7 +269,7 @@ fun TrendsScreen(vm: AppViewModel, onOpenSleep: () -> Unit = {}) {
 
         // --- Small multiples , HRV / Resting HR / Effort. HRV/RHR are Charge sub-signals → the green
         // card world (each line keeps its metric hue); Effort is the WHOOP blue strain world. ---
-        // No trailing window label , the range bar's overline already states it.
+        // Each card reports its effective range, including automatic widening.
         item {
             Column(
                 modifier = Modifier.staggeredAppear(index = 5),
@@ -447,6 +455,7 @@ private fun WeekInReviewCard(
     effort: ResolvedMetric,
     rest: ResolvedMetric,
     effortScale: EffortScale,
+    rangeLabel: String,
     modifier: Modifier = Modifier,
 ) {
     val chargeAvg = charge.values.averageOrNull()
@@ -456,7 +465,7 @@ private fun WeekInReviewCard(
 
     NoopCard(modifier = modifier, tint = Palette.chargeColor) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            SectionHeader(tr("Week in review"), overline = tr("Charge · Effort · Rest"))
+            SectionHeader(tr("Averages for selected range"), overline = rangeLabel)
             if (chargeAvg != null) {
                 PipScoreRow(
                     label = tr("Charge"), value = chargeAvg, range = 0f..100f,
@@ -531,6 +540,22 @@ internal fun latestSleepSummary(
     return SleepSummary(d.day, perfByDay[d.day], sleep, needByDay[d.day]?.takeIf { it > 0.0 && sleep != null })
 }
 
+/**
+ * Seven consecutive calendar days ending at [anchorDay] (`yyyy-MM-dd`), oldest → newest, each paired with its
+ * Sleep Performance %. A day with no value, a non-finite value or a value outside 0..100 is `null` (never
+ * interpolated or clamped). An unparseable anchor yields an empty list.
+ */
+internal fun weeklySleepPerfSeries(
+    anchorDay: String,
+    perfByDay: Map<String, Double>,
+): List<Pair<String, Double?>> {
+    val anchor = runCatching { LocalDate.parse(anchorDay) }.getOrNull() ?: return emptyList()
+    return (6L downTo 0L).map { back ->
+        val key = anchor.minusDays(back).toString()
+        key to perfByDay[key]?.takeIf { it.isFinite() && it in 0.0..100.0 }
+    }
+}
+
 internal fun formatHm(min: Double): String {
     val t = min.roundToInt().coerceAtLeast(0)
     return "${t / 60}h ${"%02d".format(Locale.US, t % 60)}"
@@ -552,7 +577,8 @@ private fun SleepSummaryCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Overline(tr("Sleep Performance"), color = Palette.textTertiary)
                     Text(
-                        s.perf?.let { "${it.roundToInt()}" } ?: EM_DASH,
+                        s.perf?.takeIf { it.isFinite() && it in 0.0..100.0 }
+                            ?.let { "${it.roundToInt()}%" } ?: EM_DASH,
                         style = NoopType.number(28f, weight = FontWeight.Bold),
                         color = Palette.textPrimary,
                     )
@@ -564,6 +590,62 @@ private fun SleepSummaryCard(
                         style = NoopType.number(22f, weight = FontWeight.SemiBold),
                         color = Palette.textPrimary,
                     )
+                }
+            }
+            val week = remember(s.day, perfByDay) { weeklySleepPerfSeries(s.day, perfByDay) }
+            if (week.any { it.second != null }) {
+                Overline(tr("Sleep Performance · last 7 nights"), color = Palette.textTertiary)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    week.forEachIndexed { i, (day, v) ->
+                        val latest = i == week.lastIndex
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                v?.let { "${it.roundToInt()}%" } ?: EM_DASH,
+                                style = NoopType.captionNumber,
+                                color = if (latest) Palette.textPrimary else Palette.textTertiary,
+                                maxLines = 1,
+                            )
+                            Box(modifier = Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.BottomCenter) {
+                                if (v != null) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height((48.dp * (v / 100.0).toFloat()).coerceAtLeast(2.dp))
+                                            .clip(RoundedCornerShape(4.dp))
+                                            .background(
+                                                if (latest) Palette.restColor else Palette.restColor.copy(alpha = 0.45f),
+                                            ),
+                                    )
+                                } else {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(2.dp)
+                                            .background(Palette.hairline),
+                                    )
+                                }
+                            }
+                            Text(
+                                LocalDate.parse(day).format(DateTimeFormatter.ofPattern("EEE", Locale.getDefault())),
+                                style = NoopType.caption,
+                                color = if (latest) Palette.textPrimary else Palette.textTertiary,
+                                maxLines = 1,
+                            )
+                            Text(
+                                LocalDate.parse(day).format(DateTimeFormatter.ofPattern("d", Locale.getDefault())),
+                                style = NoopType.caption,
+                                color = if (latest) Palette.textPrimary else Palette.textTertiary,
+                                maxLines = 1,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -663,9 +745,9 @@ private fun windowPoints(
 private fun caption(count: Int, eff: TrendsRange, selected: TrendsRange): String {
     val unit = if (count == 1) tr("reading") else tr("readings")
     return if (eff != selected) {
-        "$count $unit · ${tr("sparse , widened to")} ${eff.longName}"
+        "$count $unit · ${tr("Sparse · widened to")} ${tr(eff.longName)}"
     } else {
-        "$count $unit · ${selected.longName}"
+        "$count $unit · ${tr(selected.longName)}"
     }
 }
 
@@ -840,7 +922,7 @@ private fun ChartWithAxes(
 /** ISO "yyyy-MM-dd" → "d MMM"; falls back to the raw string (or "" when null) if it doesn't parse. */
 private fun prettyAxisDate(day: String?): String =
     day?.let {
-        runCatching { LocalDate.parse(it).format(DateTimeFormatter.ofPattern("d MMM", Locale.US)) }
+        runCatching { LocalDate.parse(it).format(DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())) }
             .getOrDefault(it)
     }.orEmpty()
 
@@ -859,7 +941,7 @@ private fun MetricTrendCard(
     val avg = resolved.values.averageOrNull()
     ChartCard(
         title = title,
-        subtitle = null,
+    subtitle = resolved.caption,
         trailing = avg?.let { fmt(it) },
         color = color,
         tint = tint,
@@ -931,9 +1013,9 @@ private fun RecoveryHistoryCard(days: List<DailyMetric>, range: TrendsRange) {
         days.takeLast(span).mapNotNull { it.recovery }
     }
     val title = if (range == TrendsRange.All && days.size > 365) {
-        tr("Charge , all history")
+        tr("Charge · all history")
     } else {
-        tr("Charge , past year")
+        tr("Charge · past year")
     }
 
     NoopCard(tint = Palette.chargeColor) {
@@ -943,7 +1025,7 @@ private fun RecoveryHistoryCard(days: List<DailyMetric>, range: TrendsRange) {
                 BarChart(
                     values = recovery,
                     modifier = Modifier.height(Metrics.trendStripHeight),
-                    color = Palette.accent,
+                    color = Palette.chargeColor,
                 )
             } else {
                 SparsePlaceholder(height = Metrics.trendStripHeight)
@@ -1020,7 +1102,7 @@ private fun EmptyTrends() {
 
 // MARK: - Small numeric helpers
 
-private const val EM_DASH = ","
+private const val EM_DASH = "—"
 
 private fun List<Double>.averageOrNull(): Double? =
     if (isEmpty()) null else sum() / size

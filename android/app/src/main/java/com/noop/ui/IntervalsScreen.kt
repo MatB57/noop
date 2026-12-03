@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -263,6 +264,7 @@ fun IntervalsScreen(vm: AppViewModel) {
                     }
 
                     // Controls.
+                    val controlPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -273,6 +275,7 @@ fun IntervalsScreen(vm: AppViewModel) {
                                 toggleRunning()
                             },
                             modifier = Modifier.weight(1f),
+                            contentPadding = controlPadding,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = Palette.accent,
                                 contentColor = Palette.surfaceBase,
@@ -284,7 +287,11 @@ fun IntervalsScreen(vm: AppViewModel) {
                                 modifier = Modifier.padding(end = 6.dp),
                             )
                             Text(
-                                if (running) tr("Pause") else if (isFinished) tr("Restart") else tr("Start"),
+                                when {
+                                    running -> tr("Pause")
+                                    isFinished -> tr("Rerun")
+                                    else -> tr("Launch")
+                                },
                                 style = NoopType.headline,
                             )
                         }
@@ -295,6 +302,7 @@ fun IntervalsScreen(vm: AppViewModel) {
                             },
                             modifier = Modifier.weight(1f),
                             enabled = !atCleanStart,
+                            contentPadding = controlPadding,
                             colors = ButtonDefaults.outlinedButtonColors(
                                 contentColor = Palette.textSecondary,
                             ),
@@ -304,7 +312,7 @@ fun IntervalsScreen(vm: AppViewModel) {
                                 contentDescription = null,
                                 modifier = Modifier.padding(end = 6.dp),
                             )
-                            Text(tr("Reset"), style = NoopType.headline)
+                            Text(tr("Reset timer"), style = NoopType.headline)
                         }
                     }
 
@@ -503,7 +511,7 @@ private fun ConfigStepper(
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = NoopType.headline, color = Palette.textPrimary.copy(alpha = dim))
             Text(
-                "${range.first} - ${range.last}${unit?.let { " $it" } ?: ""} · step $step",
+                "${range.first} - ${range.last}${unit?.let { " $it" } ?: ""} · ${tr("step %d").format(step)}",
                 style = NoopType.footnote,
                 color = Palette.textTertiary.copy(alpha = dim),
             )
@@ -556,7 +564,7 @@ private fun StepperButton(
         onClick = onClick,
         enabled = enabled,
         shape = shape,
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+        contentPadding = PaddingValues(0.dp),
         colors = ButtonDefaults.outlinedButtonColors(
             contentColor = content,
             disabledContentColor = Palette.textTertiary.copy(alpha = Palette.disabledOpacity),

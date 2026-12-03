@@ -102,14 +102,14 @@ fun TestCentreScreen(vm: AppViewModel) {
     }
 
     ScreenScaffold(
-        title = "Test Centre",
-        subtitle = "Turn on a test for the thing that's wrong, wear the strap, then tap Report. Everything stays on this phone.",
+        title = tr("Test Centre"),
+        subtitle = tr("Turn on a test for the thing that's wrong, wear the strap, then tap Report. Everything stays on this phone."),
     ) {
         // --- Section 1: Domain test modes ---
         SettingsSectionTC(
             icon = Icons.Filled.BugReport,
-            title = "Test modes",
-            blurb = "Each test logs extra detail for one part of the app while you wear the strap, then bundles it for a bug report.",
+            title = tr("Test modes"),
+            blurb = tr("Each test logs extra detail for one part of the app while you wear the strap, then bundles it for a bug report."),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 TestCentreLayout.visibleModes(is5MG).forEach { mode ->
@@ -288,9 +288,9 @@ private fun TestModeRow(
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(mode.title, style = NoopType.body, color = Palette.textPrimary)
+                Text(tr(mode.title), style = NoopType.body, color = Palette.textPrimary)
                 Text(
-                    TestCentreLayout.statusText(mode, on, elapsed, capturedUnits),
+                    testModeStatusLabel(mode, on, elapsed, capturedUnits),
                     style = NoopType.footnote,
                     color = Palette.textSecondary,
                 )
@@ -301,14 +301,29 @@ private fun TestModeRow(
                 colors = settingsSwitchColors(),
             )
         }
-        Text(mode.blurb, style = NoopType.footnote, color = Palette.textTertiary)
+        Text(tr(mode.blurb), style = NoopType.footnote, color = Palette.textTertiary)
         Row {
             Spacer(Modifier.weight(1f))
             TextButton(onClick = onReport) {
-                Text("Report", color = Palette.accent, style = NoopType.body)
+                Text(tr("Report"), color = Palette.accent, style = NoopType.body)
             }
         }
     }
+}
+
+private fun testModeStatusLabel(mode: TestMode, active: Boolean, elapsedSeconds: Double?, capturedUnits: Int?): String {
+    if (!active) return tr("Off")
+    if (mode.capture is CaptureKind.Toggle) return tr("On")
+    val status = TestCentreLayout.statusText(mode, active, elapsedSeconds, capturedUnits)
+    val match = Regex("Capturing (\\d+) of (\\d+) (nights|days)").matchEntire(status) ?: return status
+    val current = match.groupValues[1].toInt()
+    val total = match.groupValues[2].toInt()
+    val template = if (match.groupValues[3] == "nights") {
+        "Capturing %1\$d of %2\$d nights"
+    } else {
+        "Capturing %1\$d of %2\$d days"
+    }
+    return tr(template).format(current, total)
 }
 
 @Composable
@@ -317,13 +332,13 @@ private fun DiagnosticToolsCard(vm: AppViewModel) {
     var showRecalibrate by remember { mutableStateOf(false) }
     SettingsSectionTC(
         icon = Icons.Filled.Info,
-        title = "Diagnostic tools",
-        blurb = "Your strap log, a Charge recalibrate, and the device environment. Nothing leaves the phone unless you share it.",
+        title = tr("Diagnostic tools"),
+        blurb = tr("Your strap log, a Charge recalibrate, and the device environment. Nothing leaves the phone unless you share it."),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // Strap log, the same exportLogText share the Settings Diagnostics button uses.
             NoopButton(
-                text = "Share strap log (for bug reports)",
+                text = tr("Share strap log (for bug reports)"),
                 leadingIcon = Icons.Filled.Upload,
                 kind = NoopButtonKind.Secondary,
                 fullWidth = true,
@@ -331,7 +346,7 @@ private fun DiagnosticToolsCard(vm: AppViewModel) {
             )
             // Recalibrate Charge baseline, the same Baselines.recalibrateRecoveryBaselines call.
             NoopButton(
-                text = "Recalibrate Charge baseline",
+                text = tr("Recalibrate Charge baseline"),
                 leadingIcon = Icons.Filled.Autorenew,
                 kind = NoopButtonKind.Secondary,
                 fullWidth = true,
@@ -339,7 +354,7 @@ private fun DiagnosticToolsCard(vm: AppViewModel) {
             )
             // Environment dump: the strap log already carries the AndroidDiagnostics header (spec 3.4).
             NoopButton(
-                text = "Copy environment dump",
+                text = tr("Copy environment dump"),
                 leadingIcon = Icons.Filled.Info,
                 kind = NoopButtonKind.Secondary,
                 fullWidth = true,
@@ -351,10 +366,10 @@ private fun DiagnosticToolsCard(vm: AppViewModel) {
         AlertDialog(
             onDismissRequest = { showRecalibrate = false },
             containerColor = Palette.surfaceOverlay,
-            title = { Text("Recalibrate your Charge baseline?", style = NoopType.title2, color = Palette.textPrimary) },
+            title = { Text(tr("Recalibrate your Charge baseline?"), style = NoopType.title2, color = Palette.textPrimary) },
             text = {
                 Text(
-                    "This restarts the roughly 4-night build-up for Charge and your HRV baseline. Your history stays.",
+                    tr("This restarts the roughly 4-night build-up for Charge and your HRV baseline. Your history stays."),
                     style = NoopType.subhead, color = Palette.textSecondary,
                 )
             },
@@ -366,11 +381,11 @@ private fun DiagnosticToolsCard(vm: AppViewModel) {
                     editor.apply()
                     showRecalibrate = false
                     vm.syncNow()
-                }) { Text("Recalibrate", style = NoopType.body, color = Palette.accent) }
+                }) { Text(tr("Recalibrate"), style = NoopType.body, color = Palette.accent) }
             },
             dismissButton = {
                 TextButton(onClick = { showRecalibrate = false }) {
-                    Text("Cancel", style = NoopType.body, color = Palette.textSecondary)
+                    Text(tr("Cancel"), style = NoopType.body, color = Palette.textSecondary)
                 }
             },
         )
@@ -385,12 +400,12 @@ private fun ExportCard(vm: AppViewModel, onReport: () -> Unit) {
     var minutes by remember { mutableStateOf(settings.timeMinutes) }
     SettingsSectionTC(
         icon = Icons.Filled.Upload,
-        title = "Export",
-        blurb = "Report a bug with your log, or have NOOP drop a daily copy into its export folder.",
+        title = tr("Export"),
+        blurb = tr("Report a bug with your log, or have NOOP drop a daily copy into its export folder."),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             NoopButton(
-                text = "Report a bug with my log",
+                text = tr("Report a bug with my log"),
                 leadingIcon = Icons.Filled.BugReport,
                 kind = NoopButtonKind.Primary,
                 fullWidth = true,
@@ -399,9 +414,9 @@ private fun ExportCard(vm: AppViewModel, onReport: () -> Unit) {
             // Daily auto-export, the same DebugExportSettings writes the Settings card uses.
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Daily auto-export", style = NoopType.subhead, color = Palette.textPrimary)
+                    Text(tr("Daily auto-export"), style = NoopType.subhead, color = Palette.textPrimary)
                     Text(
-                        "Android runs this via WorkManager (Doze may delay it).",
+                        tr("Android runs this via WorkManager (Doze may delay it)."),
                         style = NoopType.footnote, color = Palette.textTertiary,
                     )
                 }
@@ -418,11 +433,11 @@ private fun ExportCard(vm: AppViewModel, onReport: () -> Unit) {
             if (enabled) {
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Export time", style = NoopType.subhead, color = Palette.textPrimary)
+                        Text(tr("Export time"), style = NoopType.subhead, color = Palette.textPrimary)
                     }
                     TimeChip(
                         minutes = minutes,
-                        accessibilityLabel = "Daily export time",
+                        accessibilityLabel = tr("Daily export time"),
                         onPicked = {
                             minutes = it
                             settings.timeMinutes = it
@@ -449,29 +464,29 @@ private fun AdvancedCard(vm: AppViewModel, is5MG: Boolean) {
     var capture by remember { mutableStateOf(puffin.isCaptureEnabled) }
     SettingsSectionTC(
         icon = Icons.Filled.Info,
-        title = "Advanced",
-        blurb = "Experimental probes, off by default. The fuller WHOOP 5/MG controls and the raw-sensor CSV export still live in Settings under Diagnostics.",
+        title = tr("Advanced"),
+        blurb = tr("Experimental probes, off by default. The fuller WHOOP 5/MG controls and the raw-sensor CSV export still live in Settings under Diagnostics."),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            ToggleRowTC("Experimental sleep staging (V2)", v2) {
+            ToggleRowTC(tr("Experimental sleep staging (V2)"), v2) {
                 v2 = it; puffin.experimentalSleepV2 = it
             }
             // Same write path as Settings: vm.setContinuousHrv persists noop.continuousHrv and re-applies
             // keep-stream-for-data, so the live capture follows the toggle from either screen.
-            ToggleRowTC("Continuous HRV capture", continuousHrv) {
+            ToggleRowTC(tr("Continuous HRV capture"), continuousHrv) {
                 continuousHrv = it; vm.setContinuousHrv(it)
             }
             if (is5MG) {
-                ToggleRowTC("Try WHOOP 5/MG protocol probes", probes) {
+                ToggleRowTC(tr("Try WHOOP 5/MG protocol probes"), probes) {
                     probes = it; puffin.isEnabled = it
                 }
-                ToggleRowTC("Unlock WHOOP 5/MG deep data (R22)", deepData) {
+                ToggleRowTC(tr("Unlock WHOOP 5/MG deep data (R22)"), deepData) {
                     deepData = it; puffin.isDeepDataEnabled = it
                 }
-                ToggleRowTC("Broadcast heart rate (Garmin/ANT)", broadcast) {
+                ToggleRowTC(tr("Broadcast heart rate (Garmin/ANT)"), broadcast) {
                     broadcast = it; puffin.broadcastHr = it; vm.ble.setBroadcastHr(it)
                 }
-                ToggleRowTC("Record puffin frames to a file", capture) {
+                ToggleRowTC(tr("Record puffin frames to a file"), capture) {
                     capture = it; puffin.isCaptureEnabled = it
                 }
             }
@@ -489,7 +504,7 @@ private fun ReportReviewDialog(
     AlertDialog(
         onDismissRequest = onCancel,
         containerColor = Palette.surfaceOverlay,
-        title = { Text("Review before sharing", style = NoopType.title2, color = Palette.textPrimary) },
+        title = { Text(tr("Review before sharing"), style = NoopType.title2, color = Palette.textPrimary) },
         text = {
             Column {
                 if (modeInactive) {
@@ -497,19 +512,19 @@ private fun ReportReviewDialog(
                     // for the very thing being reported. Warn plainly, with the fix, BEFORE the user
                     // ships a report a maintainer can't act on. Twin of the Swift review-sheet warning.
                     Text(
-                        "Heads up: this test mode is off, so the report has no capture for it. For a " +
-                            "useful report, turn the mode on, reproduce the problem while wearing the " +
-                            "strap, then report again.",
+                        tr("Heads up: this test mode is off, so the report has no capture for it. For a ") +
+                            tr("useful report, turn the mode on, reproduce the problem while wearing the ") +
+                            tr("strap, then report again."),
                         style = NoopType.footnote, color = Palette.statusWarning,
                         modifier = Modifier.padding(bottom = 8.dp),
                     )
                 }
                 Text(
-                    "This is exactly what your report will contain. Nothing leaves this phone until you tap Share.",
+                    tr("This is exactly what your report will contain. Nothing leaves this phone until you tap Share."),
                     style = NoopType.subhead, color = Palette.textSecondary,
                 )
                 Text(
-                    previewText.ifBlank { "(nothing to share yet)" },
+                    previewText.ifBlank { tr("(nothing to share yet)") },
                     style = NoopType.footnote,
                     color = Palette.textTertiary,
                     modifier = Modifier
@@ -520,10 +535,10 @@ private fun ReportReviewDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onShare) { Text("Share", style = NoopType.body, color = Palette.accent) }
+            TextButton(onClick = onShare) { Text(tr("Share"), style = NoopType.body, color = Palette.accent) }
         },
         dismissButton = {
-            TextButton(onClick = onCancel) { Text("Cancel", style = NoopType.body, color = Palette.textSecondary) }
+            TextButton(onClick = onCancel) { Text(tr("Cancel"), style = NoopType.body, color = Palette.textSecondary) }
         },
     )
 }
@@ -541,7 +556,7 @@ private fun SettingsSectionTC(
     NoopCard(padding = 20.dp, tint = Palette.accent) {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Overline("Test Centre")
+                Overline(tr("Test Centre"))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
