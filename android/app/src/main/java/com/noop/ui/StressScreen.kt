@@ -321,7 +321,7 @@ private fun StressHeroCard(model: StressModel, onBreathe: () -> Unit, modifier: 
                         .size(112.dp)
                         .semantics {
                             contentDescription =
-                                "Stress ${String.format(Locale.US, "%.1f", model.score)} ${tr("of 3")}, $bandTitle"
+                                "Stress ${String.format(Locale.getDefault(), "%.1f", model.score)} ${tr("of 3")}, $bandTitle"
                         },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -335,7 +335,7 @@ private fun StressHeroCard(model: StressModel, onBreathe: () -> Unit, modifier: 
                     // hit-transparent so the tap reaches the vessel (splash). Mirrors HeroScoreVessel.
                     CountUpText(
                         value = model.score,
-                        format = { String.format(Locale.US, "%.1f", it) },
+                        format = { String.format(Locale.getDefault(), "%.1f", it) },
                         style = NoopType.number(30f, weight = FontWeight.Bold)
                             .copy(shadow = Shadow(color = Color.Black.copy(alpha = 0.5f), offset = Offset(0f, 1f), blurRadius = 6f)),
                         color = Color.White,
@@ -490,7 +490,7 @@ private fun StressAdvancedCard(
                         StatTile(
                             modifier = m,
                             label = tr("Autonomic balance (LF/HF)"),
-                            value = String.format(Locale.US, "%.1f", ratio),
+                            value = String.format(Locale.getDefault(), "%.1f", ratio),
                             caption = tr("Sympathetic vs parasympathetic tone from frequency-domain HRV. Higher leans sympathetic (stress-ward)."),
                             accent = StressRamp.STEADY,
                         )
@@ -814,7 +814,7 @@ private fun DaytimeStressLine(hours: List<DaytimeStress.HourPoint>) {
 private fun daytimeLineDescription(hours: List<DaytimeStress.HourPoint>): String {
     val scored = hours.mapNotNull { p -> p.level?.let { p.hour to it } }
     if (scored.isEmpty()) return tr("No intraday stress data yet today.")
-    val parts = scored.map { "${it.first}:00 ${String.format(Locale.US, "%.1f", it.second)}" }
+    val parts = scored.map { "${it.first}:00 ${String.format(Locale.getDefault(), "%.1f", it.second)}" }
     return tr("Hourly stress today: ") + parts.joinToString(", ")
 }
 
@@ -899,7 +899,7 @@ private fun TimeInBandRow(band: StressTotalsBand, hours: Int, total: Double) {
 private fun timelineTrailing(day: DaytimeStress.Result): String {
     val n = day.scored.size
     val mean = day.dayMean ?: return "${n}h"
-    return tr("avg ") + String.format(Locale.US, "%.1f", mean) + " · ${n}h"
+    return tr("avg ") + String.format(Locale.getDefault(), "%.1f", mean) + " · ${n}h"
 }
 
 /**
@@ -955,7 +955,7 @@ private fun StressTiles(model: StressModel) {
             StatTile(
                 modifier = m,
                 label = tr("Stress"),
-                value = String.format(Locale.US, "%.1f", model.score),
+                value = String.format(Locale.getDefault(), "%.1f", model.score),
                 caption = "${tr("of 3")} · ${tr(model.band.title)}",
                 accent = StressRamp.color(model.score),
             )
@@ -1069,7 +1069,7 @@ private fun StressTrendSection(model: StressModel, modifier: Modifier = Modifier
                             )
                         }
                         Text(
-                            tr("avg ") + String.format(Locale.US, "%.1f", avg),
+                            tr("avg ") + String.format(Locale.getDefault(), "%.1f", avg),
                             style = NoopType.captionNumber,
                             color = Palette.textSecondary,
                         )
@@ -1083,8 +1083,8 @@ private fun StressTrendSection(model: StressModel, modifier: Modifier = Modifier
                     )
                     HorizontalDivider(color = Palette.hairline)
                     Row(modifier = Modifier.fillMaxWidth()) {
-                        TrendFooterItem(tr("Today"), String.format(Locale.US, "%.1f", model.score))
-                        TrendFooterItem(tr("Average"), String.format(Locale.US, "%.1f", avg))
+                        TrendFooterItem(tr("Today"), String.format(Locale.getDefault(), "%.1f", model.score))
+                        TrendFooterItem(tr("Average"), String.format(Locale.getDefault(), "%.1f", avg))
                         TrendFooterItem(tr("Days"), points.size.toString())
                     }
                 }

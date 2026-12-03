@@ -2,6 +2,11 @@
 <resources>
     <string name="app_name">NOOP</string>
     <string name="widget_description">Today\'s Rest, Charge and Effort, with live heart rate and strap battery at a glance.</string>
+    <string name="widget_rest">REST</string>
+    <string name="widget_charge">CHARGE</string>
+    <string name="widget_effort">EFFORT</string>
+    <string name="widget_connected">Connected</string>
+    <string name="widget_not_connected">Open NOOP to connect</string>
     <string name="widget_live_name">Live strap</string>
     <string name="widget_live_description">Live heart rate, strap battery, connection and last update.</string>
     <string name="widget_live_hr">%1$d bpm</string>

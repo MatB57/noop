@@ -675,9 +675,11 @@ private fun MaxHrZoneCard(hrMax: Int, zone5Bpm: Int, coachingOn: Boolean) {
             }
             Text(
                 if (coachingOn)
-                    "Strap buzzes when you climb into Zone 5 (≥ $zone5Bpm bpm). Manage it in Automations → Haptic coaching."
+                    tr("Strap buzzes when you climb into Zone 5 (≥ %@ bpm). Manage it in Automations → Haptic coaching.")
+                        .replace("%@", zone5Bpm.toString())
                 else
-                    "Turn on HR-zone coaching in Automations for a wrist buzz when you reach Zone 5 (≥ $zone5Bpm bpm).",
+                    tr("Turn on HR-zone coaching in Automations for a wrist buzz when you reach Zone 5 (≥ %@ bpm).")
+                        .replace("%@", zone5Bpm.toString()),
                 style = NoopType.footnote,
                 color = Palette.textTertiary,
                 modifier = Modifier.fillMaxWidth(),

@@ -114,7 +114,10 @@ private enum class Pace(val label: String) {
         Relax -> tr("Long exhale · downshift to rest")
         Coherence -> tr("Equal breath · ~5.5 br/min coherence")
         Box -> tr("Square breath · steady focus")
-        Resonance -> String.format(Locale.US, "Your locked pace · %.1f br/min", lockedBpm ?: ResonanceEngine.FALLBACK_BPM)
+        Resonance -> tr("Your locked pace · %@ br/min").replace(
+            "%@",
+            String.format(Locale.getDefault(), "%.1f", lockedBpm ?: ResonanceEngine.FALLBACK_BPM),
+        )
     }
 }
 
@@ -353,7 +356,7 @@ fun BreatheScreen(viewModel: AppViewModel) {
             Spacer(Modifier.weight(1f))
             Text(timeString(sessionSeconds), style = NoopType.number(15f), color = Palette.textPrimary)
             Spacer(Modifier.width(6.dp))
-            Text("$breathCount breaths", style = NoopType.captionNumber, color = Palette.textSecondary)
+            Text(tr("%d breaths").format(breathCount), style = NoopType.captionNumber, color = Palette.textSecondary)
         }
 
         // The liquid hero CARD: a translucent near-black frosted panel (mock rgba(13,14,20,.80), radius 26,
@@ -375,7 +378,7 @@ fun BreatheScreen(viewModel: AppViewModel) {
                     Overline(pace.label)
                     Spacer(Modifier.weight(1f))
                     Text(
-                        String.format(Locale.US, "%.1f br/min", pace.bpm(lockedBpm)),
+                        "${String.format(Locale.getDefault(), "%.1f", pace.bpm(lockedBpm))} ${tr("br/min")}",
                         style = NoopType.captionNumber, color = Palette.textSecondary,
                     )
                 }
@@ -533,7 +536,7 @@ fun BreatheScreen(viewModel: AppViewModel) {
         Row(horizontalArrangement = Arrangement.spacedBy(Metrics.gap)) {
             ReadoutTile(
                 modifier = Modifier.weight(1f),
-                label = tr("Heart rate"),
+                label = tr("Heart rate, short"),
                 value = bpm?.toString() ?: "—",
                 unit = tr("bpm"),
                 accent = Palette.metricRose,
@@ -541,19 +544,23 @@ fun BreatheScreen(viewModel: AppViewModel) {
             )
             ReadoutTile(
                 modifier = Modifier.weight(1f),
-                label = tr("HRV (RMSSD)"),
-                value = rmssd?.let { String.format(Locale.US, "%.0f", it) } ?: "—",
+                label = tr("HRV, short"),
+                value = rmssd?.let { String.format(Locale.getDefault(), "%.0f", it) } ?: "—",
                 unit = tr("ms"),
                 accent = Palette.metricPurple,
-                caption = if (rrBuffer.value.isEmpty()) tr("Waiting for R-R") else "Last ${rrBuffer.value.size} beats",
+                caption = when (rrBuffer.value.size) {
+                    0 -> tr("Waiting for R-R")
+                    1 -> tr("1 beat")
+                    else -> tr("%d beats").format(rrBuffer.value.size)
+                },
             )
             ReadoutTile(
                 modifier = Modifier.weight(1f),
                 label = tr("Pace"),
-                value = String.format(Locale.US, "%.1f", pace.bpm(lockedBpm)),
+                value = String.format(Locale.getDefault(), "%.1f", pace.bpm(lockedBpm)),
                 unit = tr("br/min"),
                 accent = Palette.restBright,
-                caption = String.format(Locale.US, "%.0f / %.0fs", pace.inhale(lockedBpm), pace.exhale(lockedBpm)),
+                caption = String.format(Locale.getDefault(), "%.0f / %.0fs", pace.inhale(lockedBpm), pace.exhale(lockedBpm)),
             )
         }
 
@@ -633,9 +640,8 @@ private fun CoherenceCard(rmssd: Double?) {
     val (label, tone) = coherenceState(rmssd)
     NoopCard {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Overline(tr("Coherence estimate"))
-                Spacer(Modifier.weight(1f))
                 StatePill(label, tone = tone)
             }
             // Normalized bar — RMSSD 0..120ms → 0..1 — as a liquid tube (a genuine single-value fill).
@@ -687,7 +693,7 @@ internal fun breatheOutcomeCore(
     if (baseline == null || baseline <= 0 || count == 0) return "—"
     val mean = sum / count
     val pct = ((mean - baseline) / baseline * 100).roundToInt()
-    return String.format(Locale.US, "%+d%% vs start · peak %.0f ms", pct, peak)
+    return String.format(Locale.getDefault(), "%+d%% vs start · peak %.0f ms", pct, peak)
 }
 
 /**
@@ -728,7 +734,7 @@ private fun phaseWord(phase: Phase): String = when (phase) {
 }
 
 private fun timeString(total: Int): String =
-    String.format(Locale.US, "%02d:%02d", total / 60, total % 60)
+    String.format(Locale.getDefault(), "%02d:%02d", total / 60, total % 60)
 
 // ════════════════════════════════════════════════════════════════════════════
 // L3 — Passive stress check-in card
@@ -791,7 +797,7 @@ private fun honestNudgeLine(n: StressNudgeCenter.Nudge): String? {
     val fast = n.fastRMSSD ?: return null
     val base = n.baselineRMSSD ?: return null
     if (base <= 0.0) return null
-    return String.format(Locale.US,
+    return String.format(Locale.getDefault(),
         "RMSSD %.0f ms now vs your ~%.0f ms baseline (estimate from PPG-derived R-R).", fast, base)
 }
 
@@ -827,7 +833,10 @@ private fun ResonanceMode(
         val paces = if (quick) ResonanceEngine.QUICK_SWEEP_PACES else ResonanceEngine.FULL_SWEEP_PACES
         val samples = ArrayList<ResonanceEngine.PaceSample>()
         for ((index, bpm) in paces.withIndex()) {
-            sweepLabel = String.format(Locale.US, "Testing %.1f br/min…", bpm)
+            sweepLabel = tr("Testing %@ br/min…").replace(
+                "%@",
+                String.format(Locale.getDefault(), "%.1f", bpm),
+            )
             val startTs = (System.currentTimeMillis() / 1000).toInt()
             val bucket = ArrayList<ResonanceEngine.RrBeat>()
             // Collect this pace's R-R while we pace it; fire the cue list (1 inhale / 2 exhale) on tempo.
@@ -952,7 +961,7 @@ private fun ResonanceResultCard(result: ResonanceEngine.SweepResult, context: an
                     tone = if (result.didLock) StrandTone.Positive else StrandTone.Neutral)
             }
             Row(verticalAlignment = Alignment.Bottom) {
-                Text(String.format(Locale.US, "%.1f", result.lockedBpm),
+                Text(String.format(Locale.getDefault(), "%.1f", result.lockedBpm),
                     style = NoopType.number(40f), color = Palette.restBright)
                 Spacer(Modifier.width(6.dp))
                 Text(tr("br/min"), style = NoopType.subhead, color = Palette.textTertiary,
@@ -984,7 +993,7 @@ private fun LockedPaceCard(bpm: Double, context: android.content.Context) {
                 StatePill(tr("Locked"), tone = StrandTone.Positive)
             }
             Row(verticalAlignment = Alignment.Bottom) {
-                Text(String.format(Locale.US, "%.1f", bpm), style = NoopType.number(34f), color = Palette.restBright)
+                Text(String.format(Locale.getDefault(), "%.1f", bpm), style = NoopType.number(34f), color = Palette.restBright)
                 Spacer(Modifier.width(6.dp))
                 Text(tr("br/min"), style = NoopType.subhead, color = Palette.textTertiary,
                     modifier = Modifier.padding(bottom = 4.dp))
@@ -1007,7 +1016,7 @@ private fun RsaCurve(scores: List<ResonanceEngine.PaceScore>) {
         scores.forEach { s ->
             Row(verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(String.format(Locale.US, "%.1f", s.bpm), style = NoopType.captionNumber,
+                Text(String.format(Locale.getDefault(), "%.1f", s.bpm), style = NoopType.captionNumber,
                     color = Palette.textSecondary, modifier = Modifier.width(34.dp))
                 Box(
                     modifier = Modifier
@@ -1025,7 +1034,7 @@ private fun RsaCurve(scores: List<ResonanceEngine.PaceScore>) {
                             .background(Palette.restBright.copy(alpha = if (s.scored) 0.9f else 0.25f)),
                     )
                 }
-                Text(s.rsaAmplitude?.let { String.format(Locale.US, "%.1f", it) } ?: "—",
+                Text(s.rsaAmplitude?.let { String.format(Locale.getDefault(), "%.1f", it) } ?: "—",
                     style = NoopType.captionNumber,
                     color = if (s.scored) Palette.textSecondary else Palette.textTertiary,
                     modifier = Modifier.width(34.dp), textAlign = TextAlign.End)
@@ -1117,7 +1126,7 @@ private fun CalmMode(viewModel: AppViewModel, live: com.noop.ble.LiveState, bpm:
                             tint = Palette.textTertiary, modifier = Modifier.padding(bottom = 8.dp))
                         Column {
                             Text(tr("target"), style = NoopType.footnote, color = Palette.textTertiary)
-                            Text(targetBpm?.let { String.format(Locale.US, "%.0f", it) } ?: "—",
+                            Text(targetBpm?.let { String.format(Locale.getDefault(), "%.0f", it) } ?: "—",
                                 style = NoopType.number(22f), color = Palette.restBright)
                         }
                     }
@@ -1196,7 +1205,7 @@ private fun calmOutcomeLine(
     reason: com.noop.analytics.HrDownPacer.StopReason?,
     startHr: Int?, endHr: Int?, elapsed: Int,
 ): String {
-    val mmss = String.format(Locale.US, "%d:%02d", elapsed / 60, elapsed % 60)
+    val mmss = String.format(Locale.getDefault(), "%d:%02d", elapsed / 60, elapsed % 60)
     return when (reason) {
         com.noop.analytics.HrDownPacer.StopReason.SETTLED ->
             if (startHr != null && endHr != null) "HR settled $startHr → $endHr over $mmss."

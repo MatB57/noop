@@ -104,15 +104,15 @@ private enum class Outcome(
         pick = { it.recovery }, format = { "${it.roundToInt()}%" },
     ),
     Hrv(
-        label = "HRV", outcomeName = "HRV", higherIsBetter = true, domain = DomainTheme.Rest,
+        label = tr("HRV"), outcomeName = "HRV", higherIsBetter = true, domain = DomainTheme.Rest,
         pick = { it.avgHrv }, format = { "${it.roundToInt()} ms" },
     ),
     Sleep(
-        label = tr("Rest"), outcomeName = "Rest", higherIsBetter = true, domain = DomainTheme.Rest,
+        label = tr("Sleep"), outcomeName = "Sleep", higherIsBetter = true, domain = DomainTheme.Rest,
         pick = { it.efficiency }, format = { "${it.roundToInt()}%" },
     ),
     Rhr(
-        label = "RHR", outcomeName = "Resting HR", higherIsBetter = false, domain = DomainTheme.Stress,
+        label = tr("Resting HR"), outcomeName = "Resting HR", higherIsBetter = false, domain = DomainTheme.Stress,
         pick = { it.restingHr?.toDouble() }, format = { "${it.roundToInt()} bpm" },
     ),
 }
@@ -731,7 +731,10 @@ private fun BehaviourSection(
             Box(modifier = Modifier.weight(1f)) {
                 SectionHeader(
                     tr("Behaviour Effects"),
-                    overline = "What moves your ${outcome.outcomeName.lowercase(Locale.US)}",
+                    overline = tr("What moves your %@").replace(
+                        "%@",
+                        tr(outcome.outcomeName).lowercase(Locale.getDefault()),
+                    ),
                 )
             }
             SegmentedPillControl(
@@ -745,9 +748,8 @@ private fun BehaviourSection(
         if (ranked.isEmpty()) {
             NoopCard {
                 Text(
-                    tr("Not enough overlap between your journal answers and ") +
-                        "${outcome.outcomeName.lowercase(Locale.US)} to measure an effect yet. " +
-                        tr("Keep logging. Effects need days both with and without each behaviour."),
+                    tr("Not enough overlap between your journal answers and %@ to measure an effect yet. Keep logging. Effects need days both with and without each behaviour.")
+                        .replace("%@", tr(outcome.outcomeName).lowercase(Locale.getDefault())),
                     style = NoopType.subhead,
                     color = Palette.textTertiary,
                 )
@@ -1722,46 +1724,55 @@ private fun significanceThreshold(n: Int): Double =
 // MARK: - Text + colour helpers
 
 private fun effectSentence(e: BehaviorEffect, outcome: Outcome): String {
-    val dir = when {
-        e.delta > 0 -> "higher"
-        e.delta < 0 -> "lower"
-        else -> "no different"
-    }
-    val name = outcome.outcomeName.lowercase(Locale.US)
+    val name = tr(outcome.outcomeName).lowercase(Locale.getDefault())
+    val behavior = tr(e.behavior).lowercase(Locale.getDefault())
     if (e.delta == 0.0) {
-        return "On days you logged ${e.behavior.lowercase(Locale.US)}, your $name was no different."
+        return tr("On days you logged %@, your %@ was no different.")
+            .replaceFirst("%@", behavior)
+            .replaceFirst("%@", name)
     }
     val withStr = outcome.format(e.meanWith)
     val withoutStr = outcome.format(e.meanWithout)
-    return "On days you logged ${e.behavior.lowercase(Locale.US)}, your $name averaged " +
-        "$withStr, $dir than the $withoutStr on days you didn't."
+    val template = if (e.delta > 0) {
+        "On days you logged %@, your %@ averaged %@, higher than %@ on days you didn't."
+    } else {
+        "On days you logged %@, your %@ averaged %@, lower than %@ on days you didn't."
+    }
+    return tr(template)
+        .replaceFirst("%@", behavior)
+        .replaceFirst("%@", name)
+        .replaceFirst("%@", withStr)
+        .replaceFirst("%@", withoutStr)
 }
 
 private fun effectMagnitudeWord(d: Double): String {
     val m = abs(d)
     return when {
-        m < 0.2 -> "negligible"
-        m < 0.5 -> "small"
-        m < 0.8 -> "moderate"
-        else -> "large"
+        m < 0.2 -> tr("negligible")
+        m < 0.5 -> tr("small")
+        m < 0.8 -> tr("moderate")
+        else -> tr("large")
     }
 }
 
 private fun strengthWord(r: Double): String {
     val m = abs(r)
     return when {
-        m < 0.1 -> "No"
-        m < 0.3 -> "A weak"
-        m < 0.5 -> "A moderate"
-        m < 0.7 -> "A strong"
-        else -> "A very strong"
+        m < 0.1 -> tr("No relationship")
+        m < 0.3 -> tr("Weak relationship")
+        m < 0.5 -> tr("Moderate relationship")
+        m < 0.7 -> tr("Strong relationship")
+        else -> tr("Very strong relationship")
     }
 }
 
 private fun relationshipSentence(rel: Relationship): String {
     val dir = if (rel.r > 0) tr("positive") else if (rel.r < 0) tr("negative") else tr("flat")
-    return "${strengthWord(rel.r)} $dir relationship " +
-        "(r = ${String.format(Locale.US, "%.2f", rel.r)}, n = ${rel.n})."
+    return tr("Relationship strength: %@; direction: %@ (r = %@, n = %@).")
+        .replaceFirst("%@", strengthWord(rel.r))
+        .replaceFirst("%@", dir)
+        .replaceFirst("%@", String.format(Locale.getDefault(), "%.2f", rel.r))
+        .replaceFirst("%@", rel.n.toString())
 }
 
 /** Tint a correlation by strength, keyed on the recovery gradient so strong positive

@@ -48,7 +48,7 @@ private enum class TimelineMetric(val title: String) {
     // #803: this trace is a rolling rMSSD over the RR series, NOT the raw RR interval it used to plot.
     // The honest title says exactly what the curve is (windowed rMSSD), not a bare "HRV".
     Hrv("rMSSD (5 min)"),
-    Spo2("SpO₂"),
+    Spo2("Red/IR ratio"),
     SkinTemp("Skin Temp"),
     Respiration("Respiration"),
     Motion("Motion"),
@@ -159,7 +159,7 @@ fun FullDayChartScreen(vm: AppViewModel, onBack: () -> Unit) {
             SegmentedPillControl(
                 items = TimelineMetric.entries.toList(),
                 selection = metric,
-                label = { it.title },
+                label = { tr(it.title) },
                 onSelect = { metric = it; window = null },
             )
         }
@@ -203,7 +203,7 @@ fun FullDayChartScreen(vm: AppViewModel, onBack: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.Top) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Overline(metric.title)
+                        Overline(tr(metric.title))
                         Text(resolutionSubtitle(points, isRaw, bucketSeconds),
                             style = NoopType.footnote, color = Palette.textTertiary)
                     }
@@ -233,9 +233,9 @@ fun FullDayChartScreen(vm: AppViewModel, onBack: () -> Unit) {
                 if (points.isNotEmpty()) {
                     val vals = points.map { it.value }
                     Row(modifier = Modifier.fillMaxWidth()) {
-                        TimelineStat("MIN", formatValue(metric, vals.minOrNull() ?: 0.0), Modifier.weight(1f))
-                        TimelineStat("AVG", formatValue(metric, vals.average()), Modifier.weight(1f))
-                        TimelineStat("MAX", formatValue(metric, vals.maxOrNull() ?: 0.0), Modifier.weight(1f))
+                        TimelineStat(tr("MIN"), formatValue(metric, vals.minOrNull() ?: 0.0), Modifier.weight(1f))
+                        TimelineStat(tr("AVG"), formatValue(metric, vals.average()), Modifier.weight(1f))
+                        TimelineStat(tr("MAX"), formatValue(metric, vals.maxOrNull() ?: 0.0), Modifier.weight(1f))
                     }
                 }
             }
@@ -267,7 +267,7 @@ private fun EmptyTimelineState(metric: TimelineMetric, ownedOnly: Boolean) {
         verticalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier.padding(horizontal = 24.dp),
     ) {
-        Text("No ${metric.title.lowercase(Locale.US)} here",
+        Text(tr("No %s here").format(tr(metric.title).lowercase(Locale.US)),
             style = NoopType.body, color = Palette.textSecondary)
         Text(
             if (ownedOnly) tr("Nothing offloaded for this window yet.")
@@ -379,9 +379,9 @@ fun downsampleTimeline(points: List<TimelinePoint>, bucketSeconds: Long): List<T
 
 private fun resolutionSubtitle(points: List<TimelinePoint>, isRaw: Boolean, bucketSeconds: Long): String {
     if (points.isEmpty()) return "—"
-    if (isRaw) return "Raw · per second"
+    if (isRaw) return tr("Raw · per second")
     val m = bucketSeconds / 60
-    return if (m >= 1) "$m-minute average" else "${bucketSeconds}-second average"
+    return if (m >= 1) tr("%d-minute average").format(m) else tr("%d-second average").format(bucketSeconds)
 }
 
 private fun metricColor(metric: TimelineMetric): Color = when (metric) {
@@ -397,13 +397,14 @@ private fun unitSuffix(metric: TimelineMetric): String = when (metric) {
     TimelineMetric.Hr -> " bpm"
     TimelineMetric.SkinTemp -> "°C"
     TimelineMetric.Hrv -> " ms"
+    TimelineMetric.Spo2 -> " ${tr("ratio")}"
     else -> ""
 }
 
 private fun formatValue(metric: TimelineMetric, v: Double): String = when (metric) {
     TimelineMetric.Hr, TimelineMetric.Respiration, TimelineMetric.Hrv -> v.toInt().toString()
-    TimelineMetric.SkinTemp -> String.format(Locale.US, "%.1f", v)
-    TimelineMetric.Spo2, TimelineMetric.Motion -> String.format(Locale.US, "%.2f", v)
+    TimelineMetric.SkinTemp -> String.format(Locale.getDefault(), "%.1f", v)
+    TimelineMetric.Spo2, TimelineMetric.Motion -> String.format(Locale.getDefault(), "%.2f", v)
     // #175: name the band's own state at the nearest code so the readout reads "asleep", not "2.0". A
     // bucket-averaged fractional value (when zoomed out) rounds to the nearest code — honest for a readout
     // label; the track itself plots the numeric code. Names the BAND's reported state, never a derived stage.
@@ -458,7 +459,7 @@ internal fun landTargetDayStart(
 
 /** "Today" / "Yesterday" / "Wed 18 Jun" label for the Deep Timeline day stepper (#597). */
 private fun dayLabel(dayStartSec: Long, todayStart: Long): String = when (dayStartSec) {
-    todayStart -> "Today"
-    todayStart - 86_400 -> "Yesterday"
-    else -> java.text.SimpleDateFormat("EEE d MMM", Locale.US).format(java.util.Date(dayStartSec * 1000))
+    todayStart -> tr("Today")
+    todayStart - 86_400 -> tr("Yesterday")
+    else -> java.text.SimpleDateFormat("EEE d MMM", Locale.getDefault()).format(java.util.Date(dayStartSec * 1000))
 }

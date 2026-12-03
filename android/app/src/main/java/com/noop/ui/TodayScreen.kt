@@ -1527,7 +1527,7 @@ private fun WorkoutInProgressCard(
     }
     val elapsedS = ((nowMs - workout.startMs) / 1000).coerceAtLeast(0)
     val elapsed = elapsedClock(elapsedS)
-    val sportLabel = workout.sport.name
+    val sportLabel = tr(WorkoutEditing.displaySport(workout.sport.name))
 
     // liquidPress on the whole tappable "return to workout" card (same interactionSource on clickable + press).
     val interaction = remember { MutableInteractionSource() }
@@ -1540,7 +1540,9 @@ private fun WorkoutInProgressCard(
             .liquidPress(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onReturn)
             .semantics(mergeDescendants = true) {
-                contentDescription = "Workout in progress, $sportLabel, $elapsed. Return to workout."
+                contentDescription = tr("Workout in progress, %@, %@. Return to workout.")
+                    .replaceFirst("%@", sportLabel)
+                    .replaceFirst("%@", elapsed)
             },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(Metrics.space12)) {
@@ -2042,7 +2044,7 @@ private fun TodayHealthStressSummary(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Overline(tr("Stress"), color = Palette.textSecondary)
                     Text(
-                        stress?.let { String.format(Locale.US, "%.1f", it) } ?: NO_DATA,
+                        stress?.let { String.format(Locale.getDefault(), "%.1f", it) } ?: NO_DATA,
                         style = NoopType.number(24f, weight = FontWeight.Bold),
                         color = if (stress != null) Palette.textPrimary else Palette.textTertiary,
                         maxLines = 1,
@@ -2453,9 +2455,9 @@ private fun ScoreHeroRow(
                         diameter = ring,
                         animated = animateScores,
                         showsValue = strain != null,
-                        accessibilityLabel = "${tr("Effort")}: ${if (strain == null) tr("No data") else if (effortScale == EffortScale.WHOOP) String.format(Locale.US, "%.1f", effortValue) else effortValue.toInt().toString()}",
+                        accessibilityLabel = "${tr("Effort")}: ${if (strain == null) tr("No data") else if (effortScale == EffortScale.WHOOP) String.format(Locale.getDefault(), "%.1f", effortValue) else effortValue.toInt().toString()}",
                         format = {
-                            if (effortScale == EffortScale.WHOOP) String.format(Locale.US, "%.1f", it)
+                            if (effortScale == EffortScale.WHOOP) String.format(Locale.getDefault(), "%.1f", it)
                             else it.toInt().toString()
                         },
                     )
@@ -2502,7 +2504,8 @@ private fun HeroRingColumn(
                     .clickable(
                         interactionSource = ringInteraction,
                         indication = null,
-                        onClickLabel = onRingClickLabel ?: "See what shaped your ${domain.label}",
+                        onClickLabel = onRingClickLabel ?: tr("See what shaped your %@")
+                            .replace("%@", tr(domain.label)),
                         onClick = onRingTap,
                     ),
             ) { ring() }
@@ -2533,10 +2536,10 @@ private fun HeroRingColumn(
                     .size(14.dp)
                     .alpha(0f),
             )
-            Text(domain.label.uppercase(), style = NoopType.overline, color = Palette.textSecondary)
+            Text(tr(domain.label).uppercase(), style = NoopType.overline, color = Palette.textSecondary)
             Icon(
                 Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = "How ${domain.label} is calculated",
+                contentDescription = tr("How %@ is calculated").replace("%@", tr(domain.label)),
                 tint = Palette.textSecondary.copy(alpha = 0.6f),
                 modifier = Modifier.size(14.dp),
             )
@@ -2990,7 +2993,7 @@ private fun dashboardCardValue(
     hydrationGoalMl: Int,
 ): String {
     fun withUnit(s: String): String =
-        if (s == NO_DATA) NO_DATA else if (card.unit.isEmpty()) s else "$s ${card.unit}"
+        if (s == NO_DATA) NO_DATA else if (card.unit.isEmpty()) s else "$s ${tr(card.unit)}"
 
     // SpO₂ / Skin Temp / Sleep carry over from the last scored night; today's accruing totals do not.
     val vd = carriedDay ?: day
@@ -3001,13 +3004,13 @@ private fun dashboardCardValue(
         DashboardCard.RESTING_HR ->
             withUnit((day?.restingHr ?: vitalsDay?.restingHr)?.toString() ?: NO_DATA)
         DashboardCard.RESPIRATORY ->
-            withUnit((day?.respRateBpm ?: vitalsDay?.respRateBpm)?.let { String.format(Locale.US, "%.1f", it) } ?: NO_DATA)
+            withUnit((day?.respRateBpm ?: vitalsDay?.respRateBpm)?.let { String.format(Locale.getDefault(), "%.1f", it) } ?: NO_DATA)
         DashboardCard.BLOOD_OXYGEN ->
-            vd?.spo2Pct?.let { String.format(Locale.US, "%.0f%%", it) } ?: NO_DATA
+            vd?.spo2Pct?.let { String.format(Locale.getDefault(), "%.0f%%", it) } ?: NO_DATA
         DashboardCard.SKIN_TEMP ->
             // Stored as a deviation from baseline (°C); show it signed so +/- reads honestly.
             (day?.skinTempDevC ?: skinTempDay?.skinTempDevC)
-                ?.let { String.format(Locale.US, "%+.1f°", it) } ?: NO_DATA
+                ?.let { String.format(Locale.getDefault(), "%+.1f°", it) } ?: NO_DATA
         DashboardCard.SLEEP -> sleepValue(vd)
         DashboardCard.STEPS -> {
             val real = day?.steps?.let { intStringGrouped(it.toDouble()) }
@@ -3031,7 +3034,7 @@ private fun dashboardCardValue(
             // "<total> / <goal> L" in litres to 1 dp, e.g. "1.2 / 3.2 L". Always shows a value (a fresh
             // day reads "0.0 / 3.2 L"), since the goal is always derivable from the profile.
             String.format(
-                Locale.US, "%.1f / %.1f L",
+                Locale.getDefault(), "%.1f / %.1f L",
                 hydrationTotalMl / 1000.0, hydrationGoalMl / 1000.0,
             )
         DashboardCard.COUPLED ->
@@ -3161,7 +3164,7 @@ private fun stepsEstimateCaption(profileStore: ProfileStore): String {
  *  file-internal twin of the private [intString] so the dashboard rows format steps/calories identically. */
 private fun intStringGrouped(v: Double): String {
     val n = v.roundToInt()
-    return if (kotlin.math.abs(n) >= 1000) String.format(Locale.US, "%,d", n) else "$n"
+    return if (kotlin.math.abs(n) >= 1000) String.format(Locale.getDefault(), "%,d", n) else "$n"
 }
 
 // MARK: - "Your cards" dashboard editor (WHOOP "My Dashboard" ✎)
@@ -3570,7 +3573,7 @@ private fun RecoveryContributorsSection(day: DailyMetric?, carriedDay: DailyMetr
             // Respiratory, stability around a typical 12–20 rpm span. Deep blue (sleep world).
             ContributorBar(
                 label = tr("Respiratory"),
-                readout = resp?.let { String.format(Locale.US, "%.1f rpm", it) } ?: NO_DATA,
+                readout = resp?.let { String.format(Locale.getDefault(), "%.1f rpm", it) } ?: NO_DATA,
                 fraction = resp?.let { 1.0 - ((it - 12.0) / 8.0) },
                 color = Palette.sleepDeep,
             )
@@ -4197,7 +4200,7 @@ private fun MetricGrid(
             val v = d?.spo2Pct ?: carriedDay?.spo2Pct
             KeyTileData(
                 label = tr("Blood Oxygen"),
-                value = v?.let { String.format(Locale.US, "%.0f", it) } ?: NO_DATA,
+                value = v?.let { String.format(Locale.getDefault(), "%.0f", it) } ?: NO_DATA,
                 unit = if (v != null) "%" else "",
                 tint = Palette.metricCyan,
                 frac = v?.let { (it / 100.0).coerceIn(0.0, 1.0) },
@@ -4207,7 +4210,7 @@ private fun MetricGrid(
             val v = d?.respRateBpm ?: carriedDay?.respRateBpm
             KeyTileData(
                 label = tr("Respiratory"),
-                value = v?.let { String.format(Locale.US, "%.1f", it) } ?: NO_DATA,
+                value = v?.let { String.format(Locale.getDefault(), "%.1f", it) } ?: NO_DATA,
                 unit = if (v != null) "rpm" else "",
                 tint = Palette.accent,
                 frac = v?.let { (it / 24.0).coerceIn(0.0, 1.0) },
@@ -5092,7 +5095,7 @@ private fun TodayWorkoutsSection(workouts: List<WorkoutRow>) {
                 rowWorkouts.forEach { workout ->
                     StatTile(
                         modifier = Modifier.weight(1f),
-                        label = WorkoutEditing.displaySport(workout.sport),
+                        label = tr(WorkoutEditing.displaySport(workout.sport)),
                         value = workoutDuration(workout),
                         caption = workoutCaption(workout),
                         accent = workout.strain?.let { Palette.effortTint(it / StrainScorer.maxStrain) } ?: Palette.textPrimary,
@@ -5295,7 +5298,7 @@ private fun ReadinessSection(days: List<DailyMetric>, carriedDay: DailyMetric? =
                 )
                 readiness.acwr?.let { acwr ->
                     Text(
-                        "load ${String.format(Locale.US, "%.2f", acwr)}",
+                        "load ${String.format(Locale.getDefault(), "%.2f", acwr)}",
                         style = NoopType.captionNumber,
                         color = Palette.textTertiary,
                     )
@@ -5465,7 +5468,7 @@ private fun SparkStatTile(
                         if (vector != null) {
                             Icon(
                                 vector,
-                                contentDescription = desc,
+                                contentDescription = tr(desc),
                                 tint = accent,
                                 modifier = Modifier.size(16.dp),
                             )
@@ -5631,7 +5634,7 @@ private fun sleepValue(d: DailyMetric?): String {
  */
 private fun restCaption(d: DailyMetric?): String? = when {
     d?.totalSleepMin != null -> sleepValue(d)
-    d?.efficiency != null -> String.format(Locale.US, "%.0f%% ", d.efficiency) + tr("eff")
+    d?.efficiency != null -> String.format(Locale.getDefault(), "%.0f%% ", d.efficiency) + tr("eff")
     else -> null
 }
 
@@ -5742,7 +5745,7 @@ internal fun weightTile(latestWeightKg: Double?, profileWeightKg: Double, system
 /** Group-separated integer display from a Double (e.g. 12 345 steps), matching the Apple Health tiles. */
 private fun intString(v: Double): String {
     val n = v.roundToInt()
-    return if (kotlin.math.abs(n) >= 1000) String.format(Locale.US, "%,d", n) else "$n"
+    return if (kotlin.math.abs(n) >= 1000) String.format(Locale.getDefault(), "%,d", n) else "$n"
 }
 
 private const val NO_DATA = "No Data"
@@ -5792,7 +5795,7 @@ private fun workoutCaption(row: WorkoutRow): String {
 }
 
 private fun grouped(value: Int): String =
-    String.format(Locale.US, "%,d", value)
+    String.format(Locale.getDefault(), "%,d", value)
 
 // MARK: - Key-Metrics layout editor (#251)
 //

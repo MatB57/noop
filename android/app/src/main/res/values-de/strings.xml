@@ -3,6 +3,11 @@
     <!-- German (de). App name stays untranslated (brand). Nav terms mirror the iOS German pass where
          one exists, so the two platforms read the same. -->
     <string name="widget_description">Ruhe, Ladung und Anstrengung von heute, mit Live-Herzfrequenz und Band-Akku auf einen Blick.</string>
+    <string name="widget_rest">RUHE</string>
+    <string name="widget_charge">LADUNG</string>
+    <string name="widget_effort">ANSTRENGUNG</string>
+    <string name="widget_connected">Verbunden</string>
+    <string name="widget_not_connected">NOOP öffnen, um eine Verbindung herzustellen</string>
     <string name="widget_live_name">Live-Armband</string>
     <string name="widget_live_description">Live-Herzfrequenz, Armband-Akku, Verbindung und letzte Aktualisierung.</string>
     <string name="widget_live_hr">%1$d bpm</string>

@@ -520,7 +520,7 @@ private fun HealthContributorsSection(day: DailyMetric?) {
                 )
                 ContributorBar(
                     label = tr("Respiratory"),
-                    readout = resp?.let { String.format(Locale.US, "%.1f rpm", it) } ?: "—",
+                    readout = resp?.let { String.format(Locale.getDefault(), "%.1f rpm", it) } ?: "—",
                     fraction = resp?.let { 1.0 - ((it - 12.0) / 8.0) },
                     color = Palette.sleepLight,
                     modifier = Modifier.staggeredAppear(3),
@@ -680,7 +680,11 @@ private fun VitalitySection(vm: AppViewModel, days: List<DailyMetric>, profile: 
     val v = vitality; val ba = bodyAge
     if (v != null && ba != null) {
         Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-            SectionHeader(tr("Vitality"), overline = tr("Weekly"), trailing = "Body Age ${ba.roundToInt()}")
+            SectionHeader(
+                tr("Vitality"),
+                overline = tr("Weekly"),
+                trailing = tr("Body Age %lld").replace("%lld", ba.roundToInt().toString()),
+            )
             VitalityHero(vitality = v, bodyAge = ba, chronoAge = profile.age, contributions = contributions)
         }
     }
@@ -731,10 +735,18 @@ private fun VitalityHero(
                 }
             }
             if (best != null && best.lnHazard < 0) {
-                Text("Helping most: ${best.label}", style = NoopType.footnote, color = Palette.statusPositive)
+                Text(
+                    tr("Helping most: %@").replace("%@", tr(best.label)),
+                    style = NoopType.footnote,
+                    color = Palette.statusPositive,
+                )
             }
             if (worst != null && worst.lnHazard > 0) {
-                Text("Holding you back: ${worst.label}", style = NoopType.footnote, color = Palette.statusWarning)
+                Text(
+                    tr("Holding you back: %@").replace("%@", tr(worst.label)),
+                    style = NoopType.footnote,
+                    color = Palette.statusWarning,
+                )
             }
             Text(
                 tr("A wellness estimate from your habits, not a clinical biological age."),
@@ -2122,7 +2134,7 @@ private fun buildVitalDetail(
         unit = "rpm",
         color = Palette.metricCyan,
         points = days.mapNotNull { it.respRateBpm?.let { value -> it.day to value } },
-        format = { String.format(Locale.US, "%.1f", it) },
+        format = { String.format(Locale.getDefault(), "%.1f", it) },
     )
     "spo2" -> VitalDetailModel(
         key = key,
@@ -2130,7 +2142,7 @@ private fun buildVitalDetail(
         unit = "%",
         color = Palette.metricCyan,
         points = days.mapNotNull { it.spo2Pct?.let { value -> it.day to value } },
-        format = { String.format(Locale.US, "%.0f", it) },
+        format = { String.format(Locale.getDefault(), "%.0f", it) },
     )
     "rhr" -> VitalDetailModel(
         key = key,
