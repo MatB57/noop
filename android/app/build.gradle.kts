@@ -22,8 +22,8 @@ android {
         applicationId = "com.noop.whoop"
         minSdk = 26
         targetSdk = 34
-        versionCode = 282
-        versionName = "8.2.23"
+        versionCode = 283
+        versionName = "8.2.24"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -65,6 +65,15 @@ android {
                 signingConfigs.getByName("release")
             else
                 signingConfigs.getByName("debug")
+        }
+        // Release-speed build under its own application id ("NOOP Aperçu"). It installs NEXT TO the
+        // published app, whose signing key only exists in CI, so trying a local build can never
+        // require uninstalling the real app or touch its data.
+        create("preview") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            applicationIdSuffix = ".preview"
+            versionNameSuffix = "-preview"
         }
     }
 
