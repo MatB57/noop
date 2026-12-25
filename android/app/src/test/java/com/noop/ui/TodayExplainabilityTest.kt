@@ -2,9 +2,12 @@ package com.noop.ui
 
 import com.noop.analytics.FusionSource
 import com.noop.data.DailyMetric
+import java.util.Locale
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 /**
@@ -19,6 +22,15 @@ import org.junit.Test
  * stamped with their date, and the provenance label is the real winner (never a blanket "on-device").
  */
 class TodayExplainabilityTest {
+
+    // Carried-day captions follow the device language, so the copy is pinned in one fixed locale.
+    private val deviceLocale: Locale = Locale.getDefault()
+
+    @Before
+    fun pinLocale() = Locale.setDefault(Locale.US)
+
+    @After
+    fun restoreLocale() = Locale.setDefault(deviceLocale)
 
     private fun day(key: String, recovery: Double? = null, deviceId: String = "my-whoop") =
         DailyMetric(deviceId = deviceId, day = key, recovery = recovery)

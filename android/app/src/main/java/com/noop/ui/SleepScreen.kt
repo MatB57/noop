@@ -2253,9 +2253,10 @@ private fun DateAxisRow(days: List<String>) {
         days.lastOrNull(),
     ).map { it?.let(::shortDayLabel).orEmpty() }
     Row(modifier = Modifier.fillMaxWidth()) {
-        labels.forEach { label ->
+        labels.forEachIndexed { i, label ->
             Text(
                 text = label,
+                textAlign = axisLabelAlign(i),
                 style = NoopType.footnote,
                 color = Palette.textTertiary,
                 modifier = Modifier.weight(1f),
@@ -3067,7 +3068,6 @@ internal fun HoursVsNeededCard(m: SleepModel) {
         Column(verticalArrangement = Arrangement.spacedBy(Metrics.space14)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Overline(tr("Sleep"))
                     Text(tr("Hours vs Needed"), style = NoopType.headline, color = Palette.textPrimary)
                 }
                 Text(trendArrow, style = NoopType.title2, color = arrowColor)
@@ -3099,14 +3099,14 @@ internal fun HoursVsNeededCard(m: SleepModel) {
             val debtRepay = debtH.coerceAtLeast(0.0)
             val totalBar = (healthyMin + strainBuffer + debtRepay).coerceAtLeast(1.0)
             Row(modifier = Modifier.fillMaxWidth().height(Metrics.space8).clip(RoundedCornerShape(Metrics.cornerPill))) {
-                Box(modifier = Modifier.weight((healthyMin / totalBar).toFloat()).fillMaxHeight().background(Palette.metricPurple))
+                Box(modifier = Modifier.weight((healthyMin / totalBar).toFloat()).fillMaxHeight().background(Palette.restColor))
                 if (strainBuffer > 0) Box(modifier = Modifier.weight((strainBuffer / totalBar).toFloat()).fillMaxHeight().background(Palette.strain066))
-                if (debtRepay > 0) Box(modifier = Modifier.weight((debtRepay / totalBar).toFloat()).fillMaxHeight().background(Palette.statusCritical))
+                if (debtRepay > 0) Box(modifier = Modifier.weight((debtRepay / totalBar).toFloat()).fillMaxHeight().background(Palette.statusWarning))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Metrics.space14)) {
-                LegendDot(tr("Healthy Min"), Palette.metricPurple)
+                LegendDot(tr("Healthy Min"), Palette.restColor)
                 LegendDot(tr("Strain"), Palette.strain066)
-                LegendDot(tr("Debt"), Palette.statusCritical)
+                LegendDot(tr("Debt"), Palette.statusWarning)
             }
 
             Hairline()
@@ -3117,8 +3117,8 @@ internal fun HoursVsNeededCard(m: SleepModel) {
                     tr("Debt") to if (debtH > 0.05) String.format(Locale.getDefault(), "%.1f h", debtH) else tr("None"),
                 ).forEach { (lbl, v) ->
                     Column(modifier = Modifier.weight(1f)) {
-                        Overline(lbl, color = Palette.textTertiary)
-                        Text(v, style = NoopType.captionNumber, color = Palette.textPrimary)
+                        Text(lbl, style = NoopType.caption, color = Palette.textTertiary)
+                        Text(v, style = NoopType.number(16f, FontWeight.Bold), color = Palette.textPrimary)
                     }
                 }
             }
@@ -3192,7 +3192,6 @@ internal fun SleepConsistencyCard(sleeps: List<SleepSession>) {
             // Header: title + trend-score.
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Overline(tr("Schedule"))
                     Text(tr("Bedtime & wake time"), style = NoopType.headline, color = Palette.textPrimary)
                     Text(tr("Sleep window over recent nights"), style = NoopType.footnote, color = Palette.textSecondary)
                 }
@@ -3278,8 +3277,8 @@ internal fun SleepConsistencyCard(sleeps: List<SleepSession>) {
                     timings.getOrNull(timings.size / 2)?.label.orEmpty(),
                     timings.lastOrNull()?.label.orEmpty(),
                 )
-                xLabels.forEach { lbl ->
-                    Text(lbl, style = NoopType.footnote, color = Palette.textTertiary, modifier = Modifier.weight(1f))
+                xLabels.forEachIndexed { i, lbl ->
+                    Text(lbl, textAlign = axisLabelAlign(i), style = NoopType.footnote, color = Palette.textTertiary, modifier = Modifier.weight(1f))
                 }
             }
 
@@ -3292,12 +3291,12 @@ internal fun SleepConsistencyCard(sleeps: List<SleepSession>) {
             Row(modifier = Modifier.fillMaxWidth()) {
                 listOf(
                     tr("Score") to "${consistencyPct.roundToInt()}%",
-                    tr("Typical") to "${((bedSdH + wakeSdH) / 2f * 60f).roundToInt()} ${tr("min SD")}",
+                    tr("Variation") to "± ${((bedSdH + wakeSdH) / 2f * 60f).roundToInt()} min",
                     tr("Nights") to "${recent.size}",
                 ).forEach { (lbl, v) ->
                     Column(modifier = Modifier.weight(1f)) {
-                        Overline(lbl, color = Palette.textTertiary)
-                        Text(v, style = NoopType.captionNumber, color = Palette.textPrimary)
+                        Text(lbl, style = NoopType.caption, color = Palette.textTertiary)
+                        Text(v, style = NoopType.number(16f, FontWeight.Bold), color = Palette.textPrimary)
                     }
                 }
             }
@@ -3401,7 +3400,6 @@ private fun SleepMetricDetailSheetContent(vm: AppViewModel, key: String) {
         } else if (filteredPoints.size < 2) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Overline(tr("Sleep"))
                     Text(spec.title, style = NoopType.title2, color = Palette.textPrimary)
                 }
             }
@@ -3461,9 +3459,9 @@ private fun SleepMetricDetailSheetContent(vm: AppViewModel, key: String) {
                 )
             }
             Row(modifier = Modifier.fillMaxWidth()) {
-                listOf(dates.first(), dates.getOrNull(dates.lastIndex / 2), dates.last()).forEach { d ->
+                listOf(dates.first(), dates.getOrNull(dates.lastIndex / 2), dates.last()).forEachIndexed { i, d ->
                     Text(
-                        d?.let { runCatching { LocalDate.parse(it).format(DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())) }.getOrDefault(it) }.orEmpty(),
+                        textAlign = axisLabelAlign(i), text = d?.let { runCatching { LocalDate.parse(it).format(DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())) }.getOrDefault(it) }.orEmpty(),
                         style = NoopType.footnote, color = Palette.textTertiary,
                         modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )

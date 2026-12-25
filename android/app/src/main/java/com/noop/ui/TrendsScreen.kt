@@ -177,19 +177,14 @@ fun TrendsScreen(vm: AppViewModel, onOpenSleep: () -> Unit = {}, onClose: (() ->
                 modifier = Modifier.staggeredAppear(index = 0),
                 verticalArrangement = Arrangement.spacedBy(Metrics.space8),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    SegmentedPillControl(
-                        items = TrendsRange.entries.toList(),
-                        selection = range,
-                        label = { it.label },
-                        onSelect = { range = it },
-                    )
-                    Spacer(Modifier.weight(1f))
-                    Overline(range.subtitle, color = Palette.textTertiary)
-                }
+                // The caption below already names the window, so the control gets the full width.
+                SegmentedPillControl(
+                    items = TrendsRange.entries.toList(),
+                    selection = range,
+                    // "M" stays as is: the table maps that key to Monday's initial.
+                    label = { if (it == TrendsRange.Month) it.label else tr(it.label) },
+                    onSelect = { range = it },
+                )
                 Text(
                     recovery.caption,
                     style = NoopType.caption,
@@ -248,7 +243,6 @@ fun TrendsScreen(vm: AppViewModel, onOpenSleep: () -> Unit = {}, onClose: (() ->
                 bigReadout = true,
                 color = Palette.chargeColor,
                 tipColor = Palette.chargeBright,
-                tint = Palette.chargeColor,
                 values = recovery.values,
                 dates = recovery.dates,
                 formatY = { "${it.roundToInt()}" },
@@ -275,11 +269,10 @@ fun TrendsScreen(vm: AppViewModel, onOpenSleep: () -> Unit = {}, onClose: (() ->
                 modifier = Modifier.staggeredAppear(index = 5),
                 verticalArrangement = Arrangement.spacedBy(Metrics.gap),
             ) {
-                SectionHeader(tr("Daily signals"), overline = tr("Trends"))
+                SectionHeader(tr("Daily signals"))
                 MetricTrendCard(
                     title = tr("Heart rate variability"), unit = "ms",
                     color = Palette.metricPurple,
-                    tint = Palette.chargeColor,
                     higherIsBetter = true,
                     resolved = hrv,
                     fmt = { "${it.roundToInt()}" },
@@ -287,7 +280,6 @@ fun TrendsScreen(vm: AppViewModel, onOpenSleep: () -> Unit = {}, onClose: (() ->
                 MetricTrendCard(
                     title = tr("Resting heart rate"), unit = "bpm",
                     color = Palette.metricRose,
-                    tint = Palette.chargeColor,
                     higherIsBetter = false,
                     resolved = rhr,
                     fmt = { "${it.roundToInt()}" },
@@ -298,11 +290,13 @@ fun TrendsScreen(vm: AppViewModel, onOpenSleep: () -> Unit = {}, onClose: (() ->
                     title = tr("Effort"), unit = "/ ${UnitFormatter.effortScaleMax(effortScale)}",
                     // WHOOP: Effort/Strain is always BLUE , a deep→bright blue line, not the amber ramp.
                     color = Palette.effortColor,
-                    tint = Palette.effortColor,
                     tipColor = Palette.effortBright,
                     higherIsBetter = null,
                     resolved = strain,
-                    fmt = { UnitFormatter.effortDisplay(it, effortScale) },
+                    fmt = {
+                        val v = UnitFormatter.effortValue(it, effortScale)
+                        if (effortScale == EffortScale.WHOOP) String.format(Locale.getDefault(), "%.1f", v) else "${v.roundToInt()}"
+                    },
                 )
             }
         }
@@ -415,7 +409,7 @@ private fun WeekNavBar(weekOffset: Int, minWeekOffset: Int, onStep: (Int) -> Uni
             Icon(
                 Icons.Filled.ChevronLeft,
                 contentDescription = tr("Previous week"),
-                tint = if (atOldest) Palette.textTertiary else Palette.accent,
+                tint = if (atOldest) Palette.textTertiary.copy(alpha = 0.35f) else Palette.textSecondary,
             )
         }
         Spacer(Modifier.weight(1f))
@@ -424,7 +418,6 @@ private fun WeekNavBar(weekOffset: Int, minWeekOffset: Int, onStep: (Int) -> Uni
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Text(label, style = NoopType.headline, color = Palette.textPrimary)
-            Overline(tr("Week in review"), color = Palette.textSecondary)
         }
         Spacer(Modifier.weight(1f))
         IconButton(
@@ -436,7 +429,7 @@ private fun WeekNavBar(weekOffset: Int, minWeekOffset: Int, onStep: (Int) -> Uni
             Icon(
                 Icons.Filled.ChevronRight,
                 contentDescription = tr("Next week"),
-                tint = if (atNewest) Palette.textTertiary else Palette.accent,
+                tint = if (atNewest) Palette.textTertiary.copy(alpha = 0.35f) else Palette.textSecondary,
             )
         }
     }
@@ -463,9 +456,9 @@ private fun WeekInReviewCard(
     val restAvg = rest.values.averageOrNull()
     if (chargeAvg == null && effortAvg == null && restAvg == null) return
 
-    NoopCard(modifier = modifier, tint = Palette.chargeColor) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            SectionHeader(tr("Averages for selected range"), overline = rangeLabel)
+    NoopCard(modifier = modifier) {
+        Column(verticalArrangement = Arrangement.spacedBy(Metrics.space16)) {
+            SectionHeader(tr("Averages for selected range"), trailing = rangeLabel)
             if (chargeAvg != null) {
                 PipScoreRow(
                     label = tr("Charge"), value = chargeAvg, range = 0f..100f,
@@ -482,7 +475,7 @@ private fun WeekInReviewCard(
                 PipScoreRow(
                     label = tr("Effort"), value = display, range = 0f..maxV.toFloat(),
                     tint = Palette.effortColor,
-                    format = { if (oneDecimal) String.format(Locale.US, "%.1f", it) else "${it.roundToInt()}" },
+                    format = { if (oneDecimal) String.format(Locale.getDefault(), "%.1f", it) else "${it.roundToInt()}" },
                 )
             }
             if (restAvg != null) {
@@ -497,7 +490,7 @@ private fun WeekInReviewCard(
 
 /**
  * One pip row matching PipBarRow's layout, but with the value driven by [CountUpText] so the big
- * number ticks up. UPPERCASE label + big white count-up value over the segmented count-up bar.
+ * number ticks up. Label and value share one line above the segmented count-up bar.
  * Mirrors iOS TrendsView.pipScoreRow.
  */
 @Composable
@@ -509,17 +502,15 @@ private fun PipScoreRow(
     format: (Double) -> String,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.space8)) {
-        Text(
-            text = label.uppercase(),
-            style = NoopType.overline,
-            color = Palette.textSecondary,
-        )
-        CountUpText(
-            value = value,
-            format = format,
-            style = NoopType.number(38f, weight = FontWeight.Bold),
-            color = Palette.textPrimary,
-        )
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, style = NoopType.body, color = Palette.textPrimary, modifier = Modifier.weight(1f))
+            CountUpText(
+                value = value,
+                format = format,
+                style = NoopType.number(24f, weight = FontWeight.Bold),
+                color = Palette.textPrimary,
+            )
+        }
         PipBar(value = value.toFloat(), range = range, tint = tint)
     }
 }
@@ -570,31 +561,31 @@ private fun SleepSummaryCard(
     onClick: () -> Unit,
 ) {
     val s = remember(days, perfByDay, needByDay) { latestSleepSummary(days, perfByDay, needByDay) } ?: return
-    NoopCard(modifier = modifier.clickable(onClick = onClick), tint = Palette.restColor) {
+    NoopCard(modifier = modifier.clickable(onClick = onClick)) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SectionHeader(tr("Sleep"), overline = tr("Latest night with data"), trailing = prettyAxisDate(s.day))
             Row(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Overline(tr("Sleep Performance"), color = Palette.textTertiary)
+                    Text(tr("Sleep Performance"), style = NoopType.caption, color = Palette.textTertiary)
                     Text(
                         s.perf?.takeIf { it.isFinite() && it in 0.0..100.0 }
                             ?.let { "${it.roundToInt()}%" } ?: EM_DASH,
-                        style = NoopType.number(28f, weight = FontWeight.Bold),
+                        style = NoopType.number(22f, weight = FontWeight.Bold),
                         color = Palette.textPrimary,
                     )
                 }
                 Column(modifier = Modifier.weight(1f)) {
-                    Overline(tr("Duration"), color = Palette.textTertiary)
+                    Text(tr("Duration"), style = NoopType.caption, color = Palette.textTertiary)
                     Text(
                         s.sleepMin?.let { m -> formatHm(m) + (s.needMin?.let { " / ${formatHm(it)}" } ?: "") } ?: EM_DASH,
-                        style = NoopType.number(22f, weight = FontWeight.SemiBold),
+                        style = NoopType.number(22f, weight = FontWeight.Bold),
                         color = Palette.textPrimary,
                     )
                 }
             }
             val week = remember(s.day, perfByDay) { weeklySleepPerfSeries(s.day, perfByDay) }
             if (week.any { it.second != null }) {
-                Overline(tr("Sleep Performance · last 7 nights"), color = Palette.textTertiary)
+                Text(tr("Sleep Performance · last 7 nights"), style = NoopType.caption, color = Palette.textTertiary)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -786,7 +777,7 @@ private fun ChartCard(
             // Header.
             Row(verticalAlignment = Alignment.Top) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Overline(title)
+                    Text(title, style = NoopType.headline, color = Palette.textPrimary)
                     if (subtitle != null) {
                         Text(subtitle, style = NoopType.footnote, color = Palette.textTertiary)
                     }
@@ -832,12 +823,15 @@ private fun ChartCard(
 @Composable
 private fun ChangeChip(change: Double?, higherIsBetter: Boolean?, fmt: (Double) -> String) {
     if (change == null || kotlin.math.abs(change) <= 0.0001) return
+    val shown = fmt(kotlin.math.abs(change))
+    // A move that rounds to zero is no move: never print "−0".
+    if (shown.none { it in '1'..'9' }) return
     val sign = if (change >= 0) "+" else "−"
     val color = when (higherIsBetter) {
         null -> Palette.textTertiary
         else -> if ((change > 0) == higherIsBetter) Palette.statusPositive else Palette.metricRose
     }
-    TrendChip(text = "$sign${fmt(kotlin.math.abs(change))}", color = color)
+    TrendChip(text = "$sign$shown", color = color)
 }
 
 /**
@@ -904,9 +898,10 @@ private fun ChartWithAxes(
         }
         if (dates.size >= 2) {
             Row(modifier = Modifier.fillMaxWidth()) {
-                listOf(dates.first(), dates.getOrNull(dates.lastIndex / 2), dates.last()).forEach { d ->
+                listOf(dates.first(), dates.getOrNull(dates.lastIndex / 2), dates.last()).forEachIndexed { i, d ->
                     Text(
                         prettyAxisDate(d),
+                        textAlign = axisLabelAlign(i),
                         style = NoopType.footnote,
                         color = Palette.textTertiary,
                         modifier = Modifier.weight(1f),
@@ -917,6 +912,13 @@ private fun ChartWithAxes(
             }
         }
     }
+}
+
+/** Pins the first, middle and last axis labels under the points they name. */
+internal fun axisLabelAlign(index: Int): TextAlign = when (index) {
+    0 -> TextAlign.Start
+    1 -> TextAlign.Center
+    else -> TextAlign.End
 }
 
 /** ISO "yyyy-MM-dd" → "d MMM"; falls back to the raw string (or "" when null) if it doesn't parse. */
@@ -983,7 +985,7 @@ private fun ChartFooter(items: List<Pair<String, String>>) {
         Row(modifier = Modifier.fillMaxWidth()) {
             items.forEach { (label, value) ->
                 Column(modifier = Modifier.weight(1f)) {
-                    Overline(label, color = Palette.textTertiary)
+                    Text(label, style = NoopType.caption, color = Palette.textTertiary)
                     Text(value, style = NoopType.number(17f, weight = FontWeight.SemiBold), color = Palette.textPrimary)
                 }
             }
@@ -1018,9 +1020,9 @@ private fun RecoveryHistoryCard(days: List<DailyMetric>, range: TrendsRange) {
         tr("Charge · past year")
     }
 
-    NoopCard(tint = Palette.chargeColor) {
+    NoopCard {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            SectionHeader(title, overline = tr("Calendar"), trailing = "${recovery.size} days")
+            SectionHeader(title, trailing = "${recovery.size} ${tr("days")}")
             if (recovery.size >= 2) {
                 BarChart(
                     values = recovery,

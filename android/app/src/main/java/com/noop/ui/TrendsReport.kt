@@ -726,9 +726,8 @@ fun TrendsReportExportSection(vm: AppViewModel, modifier: Modifier = Modifier) {
         stressByDay = rows.associate { it.day to it.value }
     }
 
-    NoopCard(modifier = modifier, tint = Palette.accent) {
+    NoopCard(modifier = modifier) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Overline(tr("Export"))
             Text(tr("Trends report (PDF)"), style = NoopType.title2, color = Palette.textPrimary)
             Text(
                 tr(
@@ -739,11 +738,10 @@ fun TrendsReportExportSection(vm: AppViewModel, modifier: Modifier = Modifier) {
                 color = Palette.textSecondary,
             )
 
-            Overline(tr("Range"), color = Palette.textTertiary)
             SegmentedPillControl(
                 items = ReportRange.entries.toList(),
                 selection = range,
-                label = { it.label },
+                label = { tr(it.label) },
                 onSelect = { range = it },
             )
             Text(range.longName, style = NoopType.footnote, color = Palette.textTertiary)
