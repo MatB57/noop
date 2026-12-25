@@ -95,13 +95,13 @@ fun TrendsScreen(vm: AppViewModel, onOpenSleep: () -> Unit = {}, onClose: (() ->
     val trendsCtx = LocalContext.current
     val showDayCycleBackground = remember { NoopPrefs.showDayCycleBackground(trendsCtx) }
 
-    // Persisted across recomposition / rotation / process-restore (stored by enum name; unknown -> Quarter).
+    // Persisted across recomposition / rotation / process-restore (stored by enum name; unknown -> Week).
     var range by rememberSaveable(
         stateSaver = androidx.compose.runtime.saveable.Saver<TrendsRange, String>(
             save = { it.name },
-            restore = { n -> TrendsRange.entries.firstOrNull { it.name == n } ?: TrendsRange.Quarter },
+            restore = { n -> TrendsRange.entries.firstOrNull { it.name == n } ?: TrendsRange.Week },
         ),
-    ) { mutableStateOf(TrendsRange.Quarter) }
+    ) { mutableStateOf(TrendsRange.Week) }
 
     // #710 , browse previous weeks in the Week-in-review digest. 0 = the week containing today; each step
     // back is one Mon–Sun week earlier, clamped so it never runs past the earliest day we hold. The Trends
@@ -112,15 +112,26 @@ fun TrendsScreen(vm: AppViewModel, onOpenSleep: () -> Unit = {}, onClose: (() ->
     val minWeekOffset = remember(days) { minWeekOffset(days) }
     LaunchedEffect(minWeekOffset) { weekOffset = weekOffset.coerceIn(minWeekOffset, 0) }
 
-    // Resolve each metric's window ONCE per composition and reuse below , mirrors the macOS resolve(_:)
-    // so caption / widened / points aren't recomputed per use. HOISTED above the lazy scaffold: these
-    // are @Composable `remember` hooks, which can't run inside the LazyListScope content lambda. They're
-    // cheap memoized resolves (no-ops over an empty `days`), so the empty branch below simply ignores
-    // them , same as Intelligence's hoisted range/filter. Mirrors the eager body's per-composition resolve.
-    val recovery = remember(days, range) { resolveMetric(days, range) { it.recovery } }
-    val hrv = remember(days, range) { resolveMetric(days, range) { it.avgHrv } }
-    val rhr = remember(days, range) { resolveMetric(days, range) { it.restingHr?.toDouble() } }
-    val strain = remember(days, range) { resolveMetric(days, range) { it.strain } }
+    // Every metric keyed by calendar day. The cards cut their own window, so gaps stay gaps.
+    val recovery = remember(days) { dailyPoints(days) { it.recovery } }
+    val hrv = remember(days) { dailyPoints(days) { it.avgHrv } }
+    val rhr = remember(days) { dailyPoints(days) { it.restingHr?.toDouble() } }
+    val strain = remember(days) { dailyPoints(days) { it.strain } }
+    val slept = remember(days) { dailyPoints(days) { d -> d.totalSleepMin?.takeIf { it > 0.0 }?.let { it / 60.0 } } }
+
+    // The period every graph shows: 0 ends today, 1 is the period before it, and so on.
+    var periodBack by remember(range) { mutableStateOf(0) }
+    val today = remember { LocalDate.now() }
+    val firstDay = remember(days) { days.firstOrNull()?.let { runCatching { LocalDate.parse(it.day) }.getOrNull() } ?: today }
+    val count = range.days ?: (java.time.temporal.ChronoUnit.DAYS.between(firstDay, today).toInt() + 1).coerceAtLeast(7)
+    val end = today.minusDays(periodBack.toLong() * count)
+    val previousLabel = when (range) {
+        TrendsRange.Week -> tr("vs previous week")
+        TrendsRange.Month -> tr("vs previous month")
+        TrendsRange.All -> null
+        else -> tr("vs previous period")
+    }
+
     // Rest = the sleep_performance COMPOSITE (0–100) , the SAME metric the Today Rest score/tile and the
     // Sleep Rest-detail plot (#614 follow-up), NOT raw efficiency, which is a different number under the
     // same "Rest" label and made the Trends Rest graph disagree with the Today Rest score (#732).
@@ -134,22 +145,14 @@ fun TrendsScreen(vm: AppViewModel, onOpenSleep: () -> Unit = {}, onClose: (() ->
                 .values.associate { it.first to it.second }
         }.getOrDefault(emptyMap())
     }
-    // Personal sleep need per day, only where a source actually recorded one (never defaulted to 8 h).
-    var sleepNeedByDay by remember { mutableStateOf<Map<String, Double>>(emptyMap()) }
-    LaunchedEffect(days, vm.activeStrapId) {
-        sleepNeedByDay = runCatching {
-            vm.repo.resolvedSeries("sleep_need_min", "my-whoop", "0000-00-00", "9999-99-99", vm.activeStrapId)
-                .values.associate { it.first to it.second }
-        }.getOrDefault(emptyMap())
+    val rest = remember(sleepPerfByDay) {
+        sleepPerfByDay.mapNotNull { (d, v) ->
+            runCatching { LocalDate.parse(d) }.getOrNull()?.takeIf { v.isFinite() && v in 0.0..100.0 }?.let { it to v }
+        }.toMap()
     }
-    val rest = remember(days, range, sleepPerfByDay) {
-        resolveMetric(days, range) { d -> sleepPerfByDay[d.day] }
-    }
-    val recAvg = recovery.values.averageOrNull()
 
     LazyScreenScaffold(
         title = tr("Trends"),
-        subtitle = tr("The thread of you over time."),
         leading = onClose?.let { close ->
             {
                 IconButton(onClick = close) {
@@ -171,13 +174,13 @@ fun TrendsScreen(vm: AppViewModel, onOpenSleep: () -> Unit = {}, onClose: (() ->
         // The main card list ripples in once on appear (Reduce-Motion safe), mirroring the iOS
         // staggeredAppear sequence , each top-level section is one staggered child.
 
-        // --- Range control ---
+        // --- Range control, then the exact dates on screen ---
         item {
             Column(
                 modifier = Modifier.staggeredAppear(index = 0),
                 verticalArrangement = Arrangement.spacedBy(Metrics.space8),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                // The caption below already names the window, so the control gets the full width.
                 SegmentedPillControl(
                     items = TrendsRange.entries.toList(),
                     selection = range,
@@ -185,12 +188,60 @@ fun TrendsScreen(vm: AppViewModel, onOpenSleep: () -> Unit = {}, onClose: (() ->
                     label = { if (it == TrendsRange.Month) it.label else tr(it.label) },
                     onSelect = { range = it },
                 )
-                Text(
-                    recovery.caption,
-                    style = NoopType.caption,
-                    color = if (recovery.widened) Palette.statusWarning else Palette.textTertiary,
+                PeriodStepper(
+                    start = end.minusDays((count - 1).toLong()),
+                    end = end,
+                    canGoBack = range != TrendsRange.All && end.minusDays(count.toLong()) >= firstDay,
+                    canGoForward = periodBack > 0,
+                    onStep = { periodBack = (periodBack + it).coerceAtLeast(0) },
                 )
             }
+        }
+
+        item {
+            PeriodTrendCard(
+                title = tr("Charge"), points = recovery, end = end, count = count, previousLabel = previousLabel,
+                style = PeriodStyle.Bars, color = Palette.textSecondary, colorFor = { Palette.recoveryColor(it) },
+                format = { "${it.roundToInt()}%" }, fixedMax = 100.0, higherIsBetter = true,
+            )
+        }
+        item {
+            PeriodTrendCard(
+                // Values stay on the stored 0-100 scale; only the printed numbers follow the unit toggle. (#268)
+                title = tr("Effort"), points = strain, end = end, count = count, previousLabel = previousLabel,
+                style = PeriodStyle.Bars, color = Palette.effortColor, fixedMax = 100.0,
+                format = {
+                    val v = UnitFormatter.effortValue(it, effortScale)
+                    if (effortScale == EffortScale.WHOOP) String.format(Locale.getDefault(), "%.1f", v) else "${v.roundToInt()}"
+                },
+            )
+        }
+        item {
+            PeriodTrendCard(
+                title = tr("Sleep Performance"), points = rest, end = end, count = count, previousLabel = previousLabel,
+                style = PeriodStyle.Bars, color = Palette.restColor, format = { "${it.roundToInt()}%" },
+                fixedMax = 100.0, higherIsBetter = true, onOpen = onOpenSleep,
+            )
+        }
+        item {
+            PeriodTrendCard(
+                title = tr("Hours asleep"), points = slept, end = end, count = count, previousLabel = previousLabel,
+                style = PeriodStyle.Bars, color = Palette.restColor, format = ::hoursLabel, onOpen = onOpenSleep,
+            )
+        }
+        item {
+            PeriodTrendCard(
+                title = tr("Heart rate variability"), points = hrv, end = end, count = count, previousLabel = previousLabel,
+                style = PeriodStyle.Line, color = Palette.vitalLine, unit = "ms", format = { "${it.roundToInt()}" },
+                higherIsBetter = true, showUsual = true,
+            )
+        }
+        item {
+            PeriodTrendCard(
+                title = tr("Resting heart rate"), points = rhr, end = end, count = count, previousLabel = previousLabel,
+                style = PeriodStyle.Line, color = Palette.vitalLine, unit = "bpm", format = { "${it.roundToInt()}" },
+                higherIsBetter = false, showUsual = true,
+            )
         }
 
         // --- Week-in-review digest (#208) with prev/next week browsing (#710). Past weeks render in the
@@ -203,108 +254,6 @@ fun TrendsScreen(vm: AppViewModel, onOpenSleep: () -> Unit = {}, onClose: (() ->
                     minWeekOffset = minWeekOffset,
                     onStep = { delta -> weekOffset = (weekOffset + delta).coerceIn(minWeekOffset, 0) },
                 )
-            }
-        }
-
-        // --- Averages over the selected range: Charge / Effort / Rest in NOOP's pip language
-        // (PipBar + CountUpText). Self-hides when none of the three carry a window mean. ---
-        item {
-            WeekInReviewCard(
-                charge = recovery,
-                effort = strain,
-                rest = rest,
-                effortScale = effortScale,
-                rangeLabel = range.subtitle,
-                modifier = Modifier.staggeredAppear(index = 2),
-            )
-        }
-
-        // --- Sleep summary: latest night with real data; absent fields stay blank, nothing is invented. ---
-        item {
-            SleepSummaryCard(
-                days = days,
-                perfByDay = sleepPerfByDay,
-                needByDay = sleepNeedByDay,
-                modifier = Modifier.staggeredAppear(index = 3),
-                onClick = onOpenSleep,
-            )
-        }
-
-        // --- Hero , charge over time. Charge (green) world: domain card wash, a crisp flat line with a
-        // bright "now" end-cap, and a TrendChip for the window's move. ---
-        item {
-            ChartCard(
-                modifier = Modifier.staggeredAppear(index = 4),
-                title = tr("Charge"),
-                // The range bar above already prints the authoritative reading-count caption;
-                // the hero only names its window so the count isn't doubled in one card height.
-                subtitle = range.subtitle,
-                trailing = recAvg?.let { "${it.roundToInt()}" },
-                bigReadout = true,
-                color = Palette.chargeColor,
-                tipColor = Palette.chargeBright,
-                values = recovery.values,
-                dates = recovery.dates,
-                formatY = { "${it.roundToInt()}" },
-                change = periodChange(recovery.values),
-                higherIsBetter = true,
-                changeFmt = { "${it.roundToInt()}" },
-                // Lift the ceiling ~6% so a near-100 peak and the now-cap halo clear the top gridline ,
-                // mirrors the iOS hero's `valueRange: 0...106`.
-                chartHeadroom = 0.06f,
-                footer = listOf(
-                    tr("Avg") to (recAvg?.let { "${it.roundToInt()}" } ?: EM_DASH),
-                    tr("Peak") to (recovery.values.maxOrNull()?.let { "${it.roundToInt()}" } ?: EM_DASH),
-                    tr("Low") to (recovery.values.minOrNull()?.let { "${it.roundToInt()}" } ?: EM_DASH),
-                    tr("Days") to "${recovery.values.size}",
-                ),
-            )
-        }
-
-        // --- Small multiples , HRV / Resting HR / Effort. HRV/RHR are Charge sub-signals → the green
-        // card world (each line keeps its metric hue); Effort is the WHOOP blue strain world. ---
-        // Each card reports its effective range, including automatic widening.
-        item {
-            Column(
-                modifier = Modifier.staggeredAppear(index = 5),
-                verticalArrangement = Arrangement.spacedBy(Metrics.gap),
-            ) {
-                SectionHeader(tr("Daily signals"))
-                MetricTrendCard(
-                    title = tr("Heart rate variability"), unit = "ms",
-                    color = Palette.metricPurple,
-                    higherIsBetter = true,
-                    resolved = hrv,
-                    fmt = { "${it.roundToInt()}" },
-                )
-                MetricTrendCard(
-                    title = tr("Resting heart rate"), unit = "bpm",
-                    color = Palette.metricRose,
-                    higherIsBetter = false,
-                    resolved = rhr,
-                    fmt = { "${it.roundToInt()}" },
-                )
-                MetricTrendCard(
-                    // Plotted values stay on the stored 0–100 scale (line shape unchanged); only the displayed
-                    // numbers + unit follow the Effort-scale toggle, converted inside `fmt`. (#268)
-                    title = tr("Effort"), unit = "/ ${UnitFormatter.effortScaleMax(effortScale)}",
-                    // WHOOP: Effort/Strain is always BLUE , a deep→bright blue line, not the amber ramp.
-                    color = Palette.effortColor,
-                    tipColor = Palette.effortBright,
-                    higherIsBetter = null,
-                    resolved = strain,
-                    fmt = {
-                        val v = UnitFormatter.effortValue(it, effortScale)
-                        if (effortScale == EffortScale.WHOOP) String.format(Locale.getDefault(), "%.1f", v) else "${v.roundToInt()}"
-                    },
-                )
-            }
-        }
-
-        // --- Recovery history strip (stands in for the macOS YearHeatStrip) ---
-        item {
-            Column(modifier = Modifier.staggeredAppear(index = 6)) {
-                RecoveryHistoryCard(days = days, range = range)
             }
         }
 
@@ -435,86 +384,6 @@ private fun WeekNavBar(weekOffset: Int, minWeekOffset: Int, onStep: (Int) -> Uni
     }
 }
 
-// MARK: - Week in review , the Charge / Effort / Rest trio in pip language
-//
-// The three daily scores as NOOP pip rows over the resolved window: Charge (recovery, 0–100),
-// Effort (strain, shown on the WHOOP 0–21 / 0–100 scale per the unit toggle) and Rest (sleep
-// efficiency, 0–100). Each value ticks up via CountUpText; the segmented PipBar cascades on appear.
-// Self-hides when none of the three carry a window mean. Mirrors iOS TrendsView.weekInReview.
-
-@Composable
-private fun WeekInReviewCard(
-    charge: ResolvedMetric,
-    effort: ResolvedMetric,
-    rest: ResolvedMetric,
-    effortScale: EffortScale,
-    rangeLabel: String,
-    modifier: Modifier = Modifier,
-) {
-    val chargeAvg = charge.values.averageOrNull()
-    val effortAvg = effort.values.averageOrNull() // stored 0–100 internal Effort scale
-    val restAvg = rest.values.averageOrNull()
-    if (chargeAvg == null && effortAvg == null && restAvg == null) return
-
-    NoopCard(modifier = modifier) {
-        Column(verticalArrangement = Arrangement.spacedBy(Metrics.space16)) {
-            SectionHeader(tr("Averages for selected range"), trailing = rangeLabel)
-            if (chargeAvg != null) {
-                PipScoreRow(
-                    label = tr("Charge"), value = chargeAvg, range = 0f..100f,
-                    tint = Palette.chargeColor, format = { "${it.roundToInt()}" },
-                )
-            }
-            if (effortAvg != null) {
-                // Effort is stored 0–100 but reads on the user's chosen scale: convert the displayed
-                // number AND the bar position so the pip fill and the count-up value agree. On WHOOP's
-                // 0–21 scale Effort reads to one decimal; on 0–100 it's a whole number.
-                val display = UnitFormatter.effortValue(effortAvg, effortScale)
-                val maxV = UnitFormatter.effortValue(100.0, effortScale)
-                val oneDecimal = effortScale == EffortScale.WHOOP
-                PipScoreRow(
-                    label = tr("Effort"), value = display, range = 0f..maxV.toFloat(),
-                    tint = Palette.effortColor,
-                    format = { if (oneDecimal) String.format(Locale.getDefault(), "%.1f", it) else "${it.roundToInt()}" },
-                )
-            }
-            if (restAvg != null) {
-                PipScoreRow(
-                    label = tr("Rest"), value = restAvg, range = 0f..100f,
-                    tint = Palette.restColor, format = { "${it.roundToInt()}" },
-                )
-            }
-        }
-    }
-}
-
-/**
- * One pip row matching PipBarRow's layout, but with the value driven by [CountUpText] so the big
- * number ticks up. Label and value share one line above the segmented count-up bar.
- * Mirrors iOS TrendsView.pipScoreRow.
- */
-@Composable
-private fun PipScoreRow(
-    label: String,
-    value: Double,
-    range: ClosedFloatingPointRange<Float>,
-    tint: Color,
-    format: (Double) -> String,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(Metrics.space8)) {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(label, style = NoopType.body, color = Palette.textPrimary, modifier = Modifier.weight(1f))
-            CountUpText(
-                value = value,
-                format = format,
-                style = NoopType.number(24f, weight = FontWeight.Bold),
-                color = Palette.textPrimary,
-            )
-        }
-        PipBar(value = value.toFloat(), range = range, tint = tint)
-    }
-}
-
 // MARK: - Sleep summary
 
 /** Latest night's resolved sleep facts; every field nullable, nothing defaulted. */
@@ -552,97 +421,6 @@ internal fun formatHm(min: Double): String {
     return "${t / 60}h ${"%02d".format(Locale.US, t % 60)}"
 }
 
-@Composable
-private fun SleepSummaryCard(
-    days: List<DailyMetric>,
-    perfByDay: Map<String, Double>,
-    needByDay: Map<String, Double>,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    val s = remember(days, perfByDay, needByDay) { latestSleepSummary(days, perfByDay, needByDay) } ?: return
-    NoopCard(modifier = modifier.clickable(onClick = onClick)) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            SectionHeader(tr("Sleep"), overline = tr("Latest night with data"), trailing = prettyAxisDate(s.day))
-            Row(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(tr("Sleep Performance"), style = NoopType.caption, color = Palette.textTertiary)
-                    Text(
-                        s.perf?.takeIf { it.isFinite() && it in 0.0..100.0 }
-                            ?.let { "${it.roundToInt()}%" } ?: EM_DASH,
-                        style = NoopType.number(22f, weight = FontWeight.Bold),
-                        color = Palette.textPrimary,
-                    )
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(tr("Duration"), style = NoopType.caption, color = Palette.textTertiary)
-                    Text(
-                        s.sleepMin?.let { m -> formatHm(m) + (s.needMin?.let { " / ${formatHm(it)}" } ?: "") } ?: EM_DASH,
-                        style = NoopType.number(22f, weight = FontWeight.Bold),
-                        color = Palette.textPrimary,
-                    )
-                }
-            }
-            val week = remember(s.day, perfByDay) { weeklySleepPerfSeries(s.day, perfByDay) }
-            if (week.any { it.second != null }) {
-                Text(tr("Sleep Performance · last 7 nights"), style = NoopType.caption, color = Palette.textTertiary)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    week.forEachIndexed { i, (day, v) ->
-                        val latest = i == week.lastIndex
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Text(
-                                v?.let { "${it.roundToInt()}%" } ?: EM_DASH,
-                                style = NoopType.captionNumber,
-                                color = if (latest) Palette.textPrimary else Palette.textTertiary,
-                                maxLines = 1,
-                            )
-                            Box(modifier = Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.BottomCenter) {
-                                if (v != null) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height((48.dp * (v / 100.0).toFloat()).coerceAtLeast(2.dp))
-                                            .clip(RoundedCornerShape(4.dp))
-                                            .background(
-                                                if (latest) Palette.restColor else Palette.restColor.copy(alpha = 0.45f),
-                                            ),
-                                    )
-                                } else {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(2.dp)
-                                            .background(Palette.hairline),
-                                    )
-                                }
-                            }
-                            Text(
-                                LocalDate.parse(day).format(DateTimeFormatter.ofPattern("EEE", Locale.getDefault())),
-                                style = NoopType.caption,
-                                color = if (latest) Palette.textPrimary else Palette.textTertiary,
-                                maxLines = 1,
-                            )
-                            Text(
-                                LocalDate.parse(day).format(DateTimeFormatter.ofPattern("d", Locale.getDefault())),
-                                style = NoopType.caption,
-                                color = if (latest) Palette.textPrimary else Palette.textTertiary,
-                                maxLines = 1,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
 // MARK: - Range control model (ported from TrendsView.Range)
 
 /** W(7) / M(30) / 3M(90) / 6M(180) / 1Y(365) / ALL. */
@@ -662,258 +440,6 @@ private enum class TrendsRange(val days: Int?, val label: String, val longName: 
         get() = entries.dropWhile { it != this }
 }
 
-// MARK: - Resolved metric (mirrors TrendsView.ResolvedMetric / resolve)
-
-/** A metric's window: its plotted values + the day-string of each point, the range it
- *  resolved to, whether the selection was widened to find data, and the caption to show. */
-private data class ResolvedMetric(
-    val values: List<Double>,
-    val dates: List<String>,
-    val effective: TrendsRange,
-    val widened: Boolean,
-    val caption: String,
-)
-
-/**
- * Walk the widening order once: take the smallest range ≥ selected whose window holds
- * ≥1 non-null point for [value]; if none do, fall back to ALL. Windows are taken
- * relative to the LATEST recorded day, exactly like the macOS `days(for:)`.
- */
-private fun resolveMetric(
-    days: List<DailyMetric>,
-    selected: TrendsRange,
-    value: (DailyMetric) -> Double?,
-): ResolvedMetric {
-    for (r in selected.widening) {
-        val pts = windowPoints(days, r, value)
-        if (pts.isNotEmpty()) {
-            return ResolvedMetric(
-                values = pts.map { it.second },
-                dates = pts.map { it.first },
-                effective = r,
-                widened = r != selected,
-                caption = caption(pts.size, r, selected),
-            )
-        }
-    }
-    val pts = windowPoints(days, TrendsRange.All, value)
-    return ResolvedMetric(
-        values = pts.map { it.second },
-        dates = pts.map { it.first },
-        effective = TrendsRange.All,
-        widened = TrendsRange.All != selected,
-        caption = caption(pts.size, TrendsRange.All, selected),
-    )
-}
-
-/**
- * Non-null metric points (day, value) within [range]'s trailing window, taken relative to
- * the latest recorded day (oldest → newest). `days` is the full oldest-first history. A null
- * `range.days` (ALL) returns every non-null point. The day string is carried alongside each
- * value so the chart can draw a real date X-axis.
- */
-private fun windowPoints(
-    days: List<DailyMetric>,
-    range: TrendsRange,
-    value: (DailyMetric) -> Double?,
-): List<Pair<String, Double>> {
-    if (days.isEmpty()) return emptyList()
-    val sliced = when (val n = range.days) {
-        null -> days
-        // Trailing N CALENDAR days ending today , anchored to the phone's date, NOT the last N rows
-        // (which on a stale import made months-old data fill the W/M/3M windows, looking current , #23).
-        // ISO yyyy-MM-dd sorts chronologically. Empty short windows auto-widen via resolveMetric, so old
-        // imports surface under a wider range / All history rather than masquerading as recent.
-        else -> {
-            val cutoff = LocalDate.now().minusDays((n - 1).toLong()).toString()
-            days.filter { it.day >= cutoff }
-        }
-    }
-    return sliced.mapNotNull { d -> value(d)?.let { d.day to it } }
-}
-
-/** Caption text, mirroring TrendsView.caption(count:eff:). */
-private fun caption(count: Int, eff: TrendsRange, selected: TrendsRange): String {
-    val unit = if (count == 1) tr("reading") else tr("readings")
-    return if (eff != selected) {
-        "$count $unit · ${tr("Sparse · widened to")} ${tr(eff.longName)}"
-    } else {
-        "$count $unit · ${tr(selected.longName)}"
-    }
-}
-
-// MARK: - ChartCard , the uniform fixed-height trend card
-//
-// A NoopCard holding a header (overline-styled title + caption + trailing read-out), a
-// fixed-height LineChart, and a divided footer of labelled stats. Mirrors the macOS
-// ChartCard used across Trends so every card is Metrics.chartHeight-class and identical.
-
-@Composable
-private fun ChartCard(
-    title: String,
-    subtitle: String?,
-    trailing: String?,
-    color: Color,
-    values: List<Double>,
-    footer: List<Pair<String, String>>,
-    modifier: Modifier = Modifier,
-    dates: List<String> = emptyList(),
-    formatY: (Double) -> String = { "${it.roundToInt()}" },
-    // Bevel: a domain card wash, a bright end-cap "now" colour, and an optional window-change TrendChip.
-    tint: Color? = null,
-    tipColor: Color = color,
-    change: Double? = null,
-    higherIsBetter: Boolean? = null,
-    changeFmt: (Double) -> String = { "${it.roundToInt()}" },
-    // Fraction of the plot height left empty above the peak , the Android stand-in for the iOS
-    // hero's `valueRange: 0...106` padded ceiling, so the peak + now-cap halo clear the top
-    // gridline. 0 keeps the curve filling the full height (the small multiples). (#458/parity)
-    chartHeadroom: Float = 0f,
-    // Hero card only: renders the window average as a large number (WHOOP-style) instead of the compact readout.
-    bigReadout: Boolean = false,
-) {
-    val body: @Composable () -> Unit = {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            // Header.
-            Row(verticalAlignment = Alignment.Top) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(title, style = NoopType.headline, color = Palette.textPrimary)
-                    if (subtitle != null) {
-                        Text(subtitle, style = NoopType.footnote, color = Palette.textTertiary)
-                    }
-                }
-                if (trailing != null) {
-                    if (bigReadout) {
-                        // Hero: the window average as a large, neutral number.
-                        Text(trailing, style = NoopType.number(44f, weight = FontWeight.Bold), color = Palette.textPrimary)
-                    } else {
-                        Text(trailing, style = NoopType.number(22f, weight = FontWeight.SemiBold), color = Palette.textPrimary)
-                    }
-                }
-            }
-
-            // Chart (fixed height) or sparse placeholder. The chart is flanked by a max/avg/min
-            // Y-axis column on the left and a first/mid/last date X-axis row underneath, so the
-            // line reads against real numbers and dates instead of a bare unlabelled curve.
-            if (values.size >= 2) {
-                ChartWithAxes(
-                    values = values,
-                    dates = dates,
-                    color = color,
-                    tipColor = tipColor,
-                    formatY = formatY,
-                    headroom = chartHeadroom,
-                )
-            } else {
-                SparsePlaceholder()
-            }
-
-            // Footer stats + a window-change chip aligned to the trailing edge.
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(modifier = Modifier.weight(1f)) { ChartFooter(footer) }
-                ChangeChip(change, higherIsBetter, changeFmt)
-            }
-        }
-    }
-
-    NoopCard(modifier = modifier, padding = Metrics.cardPadding, tint = tint) { body() }
-}
-
-/** A TrendChip for a window's period change , green/rose by whether the move is good for THIS metric. */
-@Composable
-private fun ChangeChip(change: Double?, higherIsBetter: Boolean?, fmt: (Double) -> String) {
-    if (change == null || kotlin.math.abs(change) <= 0.0001) return
-    val shown = fmt(kotlin.math.abs(change))
-    // A move that rounds to zero is no move: never print "−0".
-    if (shown.none { it in '1'..'9' }) return
-    val sign = if (change >= 0) "+" else "−"
-    val color = when (higherIsBetter) {
-        null -> Palette.textTertiary
-        else -> if ((change > 0) == higherIsBetter) Palette.statusPositive else Palette.metricRose
-    }
-    TrendChip(text = "$sign$shown", color = color)
-}
-
-/**
- * A [LineChart] with a max/avg/min Y-axis label column and a first/mid/last date X-axis row.
- * Shared by the hero + small-multiple trend cards so every chart gets the same axis treatment.
- * Date strings (ISO yyyy-MM-dd) are reformatted to "d MMM"; an unparseable string falls back to
- * its raw value so a non-ISO key never blanks a label.
- */
-@Composable
-private fun ChartWithAxes(
-    values: List<Double>,
-    dates: List<String>,
-    color: Color,
-    formatY: (Double) -> String,
-    tipColor: Color = color,
-    // See ChartCard.chartHeadroom , fraction of the plot left empty above the peak.
-    headroom: Float = 0f,
-) {
-    val maxV = values.max()
-    val avgV = values.average()
-    val minV = values.min()
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(
-            modifier = Modifier.height(IntrinsicSize.Min),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Column(
-                modifier = Modifier.height(Metrics.chartHeight),
-                verticalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(formatY(maxV), style = NoopType.footnote, color = Palette.textTertiary, maxLines = 1)
-                Text(formatY(avgV), style = NoopType.footnote, color = Palette.textTertiary, maxLines = 1)
-                Text(formatY(minV), style = NoopType.footnote, color = Palette.textTertiary, maxLines = 1)
-            }
-            // The shared LineChart with a glowing "now" end-cap drawn on top , the Bevel idiom from
-            // Today's OverviewHRChart. The cap reproduces LineChart's own point geometry (same
-            // strokePx/topPad/bottomPad) so the dot lands exactly on the line's final sample.
-            //
-            // headroom leaves the top fraction of the card empty and pins the plotting Box to the
-            // bottom , the Android stand-in for the iOS hero's `valueRange: 0...106` (LineChart has
-            // no value-domain hook, so we shrink its drawing box instead). Both LineChart and the
-            // GlowEndCap fill this same Box, so the cap stays on the line.
-            val plotHeight = Metrics.chartHeight * (1f - headroom.coerceIn(0f, 0.5f))
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(Metrics.chartHeight),
-                contentAlignment = Alignment.BottomCenter,
-            ) {
-                Box(modifier = Modifier.fillMaxWidth().height(plotHeight)) {
-                    LineChart(
-                        values = values,
-                        modifier = Modifier.fillMaxSize(),
-                        color = color,
-                        fill = true,
-                        selectionEnabled = true,
-                        // #463: the pinpoint label goes through the SAME formatter as the axis column,
-                        // so a tapped Effort day can't print the stored 0-100 value beside a 0-21 axis.
-                        formatValue = formatY,
-                    )
-                    GlowEndCap(values = values, tipColor = tipColor)
-                }
-            }
-        }
-        if (dates.size >= 2) {
-            Row(modifier = Modifier.fillMaxWidth()) {
-                listOf(dates.first(), dates.getOrNull(dates.lastIndex / 2), dates.last()).forEachIndexed { i, d ->
-                    Text(
-                        prettyAxisDate(d),
-                        textAlign = axisLabelAlign(i),
-                        style = NoopType.footnote,
-                        color = Palette.textTertiary,
-                        modifier = Modifier.weight(1f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
-    }
-}
-
 /** Pins the first, middle and last axis labels under the points they name. */
 internal fun axisLabelAlign(index: Int): TextAlign = when (index) {
     0 -> TextAlign.Start
@@ -921,123 +447,33 @@ internal fun axisLabelAlign(index: Int): TextAlign = when (index) {
     else -> TextAlign.End
 }
 
-/** ISO "yyyy-MM-dd" → "d MMM"; falls back to the raw string (or "" when null) if it doesn't parse. */
-private fun prettyAxisDate(day: String?): String =
-    day?.let {
-        runCatching { LocalDate.parse(it).format(DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())) }
-            .getOrDefault(it)
-    }.orEmpty()
+/** A metric keyed by calendar day; rows with an unreadable day are skipped. */
+private fun dailyPoints(days: List<DailyMetric>, value: (DailyMetric) -> Double?): Map<LocalDate, Double> =
+    days.mapNotNull { d ->
+        val v = value(d)?.takeIf { it.isFinite() } ?: return@mapNotNull null
+        runCatching { LocalDate.parse(d.day) }.getOrNull()?.let { it to v }
+    }.toMap()
 
-/** A labelled metric-trend card built from a [ResolvedMetric] with mean / min / max. */
+/** The dates on screen, with arrows to the period before and after. */
 @Composable
-private fun MetricTrendCard(
-    title: String,
-    unit: String,
-    color: Color,
-    resolved: ResolvedMetric,
-    fmt: (Double) -> String,
-    tint: Color? = null,
-    tipColor: Color = color,
-    higherIsBetter: Boolean? = null,
-) {
-    val avg = resolved.values.averageOrNull()
-    ChartCard(
-        title = title,
-    subtitle = resolved.caption,
-        trailing = avg?.let { fmt(it) },
-        color = color,
-        tint = tint,
-        tipColor = tipColor,
-        values = resolved.values,
-        dates = resolved.dates,
-        formatY = fmt,
-        change = periodChange(resolved.values),
-        higherIsBetter = higherIsBetter,
-        changeFmt = fmt,
-        footer = listOf(
-            // Plain "Mean" to match the bare Min/Max columns; the unit moves into the value
-            // (e.g. "58 ms") so uppercasing can't render a shouty "MEAN MS".
-            tr("Mean") to (avg?.let { "${fmt(it)} $unit" } ?: EM_DASH),
-            tr("Min") to (resolved.values.minOrNull()?.let { fmt(it) } ?: EM_DASH),
-            tr("Max") to (resolved.values.maxOrNull()?.let { fmt(it) } ?: EM_DASH),
-        ),
-    )
-}
-
-/**
- * The window's trend as a signed mean-of-recent-half minus mean-of-earlier-half , drives the card's
- * TrendChip so a glance reads the direction, like Today's deltas. null for a window too short to split.
- */
-private fun periodChange(values: List<Double>): Double? {
-    if (values.size < 4) return null
-    val mid = values.size / 2
-    val earlier = values.take(mid)
-    val recent = values.drop(mid)
-    if (earlier.isEmpty() || recent.isEmpty()) return null
-    return recent.average() - earlier.average()
-}
-
-/** Evenly-spaced labelled stats under a chart, separated by a hairline rule. */
-@Composable
-private fun ChartFooter(items: List<Pair<String, String>>) {
-    Column(verticalArrangement = Arrangement.spacedBy(Metrics.space10)) {
-        HorizontalDivider(color = Palette.hairline)
-        Row(modifier = Modifier.fillMaxWidth()) {
-            items.forEach { (label, value) ->
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(label, style = NoopType.caption, color = Palette.textTertiary)
-                    Text(value, style = NoopType.number(17f, weight = FontWeight.SemiBold), color = Palette.textPrimary)
-                }
-            }
+private fun PeriodStepper(start: LocalDate, end: LocalDate, canGoBack: Boolean, canGoForward: Boolean, onStep: (Int) -> Unit) {
+    val short = DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())
+    val long = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault())
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+        IconButton(onClick = { onStep(1) }, enabled = canGoBack) {
+            Icon(
+                Icons.Filled.ChevronLeft, contentDescription = tr("Previous period"),
+                tint = if (canGoBack) Palette.textPrimary else Palette.textTertiary.copy(alpha = 0.35f),
+            )
         }
-    }
-}
-
-// MARK: - Recovery history strip (stands in for the macOS YearHeatStrip)
-
-/**
- * The recovery history card. macOS shows a YearHeatStrip (a 53-week calendar heat grid);
- * that bespoke component has no Android foundation equivalent, so we plot the real
- * per-day recovery series as a bar strip over the same window and note the difference.
- * Always shows at least a full year of context, like the macOS strip.
- */
-@Composable
-private fun RecoveryHistoryCard(days: List<DailyMetric>, range: TrendsRange) {
-    // PERF (#scroll-jank): memoise the window slice + recovery extraction on (days, range) so the
-    // 800+-day takeLast + mapNotNull don't re-run on every recomposition (e.g. the staggered-appear
-    // animation frames that drive this whole strip). Same span rule, same values, same order , purely
-    // skips redundant re-slicing. NOTE: the bars are NOT caller-downsampled , BarChart already mean-
-    // bucket-downsamples internally to ~one bar per horizontal pixel (pixel-identical), so a second,
-    // coarser caller-side bucket (e.g. ≤180) would visibly widen the bars and is deliberately avoided.
-    val recovery = remember(days, range) {
-        // Always show at least a year; expand to all history on ALL.
-        val span = (range.days ?: days.size).coerceAtLeast(365)
-        days.takeLast(span).mapNotNull { it.recovery }
-    }
-    val title = if (range == TrendsRange.All && days.size > 365) {
-        tr("Charge · all history")
-    } else {
-        tr("Charge · past year")
-    }
-
-    NoopCard {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            SectionHeader(title, trailing = "${recovery.size} ${tr("days")}")
-            if (recovery.size >= 2) {
-                BarChart(
-                    values = recovery,
-                    modifier = Modifier.height(Metrics.trendStripHeight),
-                    color = Palette.chargeColor,
-                )
-            } else {
-                SparsePlaceholder(height = Metrics.trendStripHeight)
-            }
-            HorizontalDivider(color = Palette.hairline)
-            Text(
-                tr("Each bar is one day's Charge score, low to high. The 53-week calendar ") +
-                    tr("heat-grid is part of the desktop app."),
-                style = NoopType.footnote,
-                color = Palette.textTertiary,
+        Text(
+            "${start.format(if (start.year == end.year) short else long)} – ${end.format(long)}".uppercase(Locale.getDefault()),
+            style = NoopType.cardTitle, color = Palette.textPrimary,
+        )
+        IconButton(onClick = { onStep(-1) }, enabled = canGoForward) {
+            Icon(
+                Icons.Filled.ChevronRight, contentDescription = tr("Next period"),
+                tint = if (canGoForward) Palette.textPrimary else Palette.textTertiary.copy(alpha = 0.35f),
             )
         }
     }

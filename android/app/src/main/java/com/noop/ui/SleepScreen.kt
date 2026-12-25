@@ -86,6 +86,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.noop.analytics.AnalyticsEngine
@@ -1217,22 +1219,16 @@ private fun StageBreakdownRow(
             horizontalArrangement = Arrangement.spacedBy(Metrics.space10),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(12.dp)
-                    .clip(RoundedCornerShape(3.dp))
-                    .background(color),
-            )
             Text(
-                stage,
-                style = NoopType.body,
+                stage.uppercase(Locale.getDefault()),
+                style = NoopType.cardTitle,
                 color = Palette.textPrimary,
                 maxLines = 1,
             )
             Text(
                 "$percent%",
-                style = NoopType.captionNumber,
-                color = Palette.textTertiary,
+                style = NoopType.number(13f, FontWeight.Bold),
+                color = color,
                 maxLines = 1,
                 modifier = Modifier.weight(1f),
             )
@@ -1247,10 +1243,9 @@ private fun StageBreakdownRow(
         if (timeline != null) {
             val timelineTotal = timeline.sumOf { it.second.toDouble().takeIf { n -> n.isFinite() && n > 0.0 } ?: 0.0 }.toFloat()
             Canvas(
-                modifier = Modifier.fillMaxWidth().height(18.dp).clip(RoundedCornerShape(6.dp))
+                modifier = Modifier.fillMaxWidth().height(16.dp).clip(RoundedCornerShape(4.dp)).hatchedTrack()
                     .semantics { contentDescription = "$stage ${tr("timeline")}" },
             ) {
-                drawRoundRect(Palette.surfaceInset, cornerRadius = CornerRadius(6.dp.toPx()))
                 var x = 0f
                 timeline.forEach { (name, duration) ->
                     val width = size.width * (duration.takeIf { it.isFinite() && it > 0f }?.div(timelineTotal) ?: 0f)
@@ -1265,11 +1260,11 @@ private fun StageBreakdownRow(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(8.dp)
+                .height(16.dp)
                 .clip(RoundedCornerShape(4.dp))
-                .background(Palette.surfaceInset)
+                .hatchedTrack()
                 .drawBehind {
-                    if (fillFrac > 0f) drawRoundRectFill(color, fillFrac)
+                    if (fillFrac > 0f) drawRect(color, size = Size(size.width * fillFrac, size.height))
                 },
         )
         }
@@ -2089,7 +2084,7 @@ private fun StageRow(label: String, last: Double, typical: Double?, color: Color
     }
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.space6)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(label, style = NoopType.body, color = Palette.textPrimary, modifier = Modifier.padding(end = Metrics.space8))
+            Text(label.uppercase(Locale.getDefault()), style = NoopType.cardTitle, color = Palette.textPrimary, modifier = Modifier.padding(end = Metrics.space8))
             if (deltaText.isNotEmpty()) {
                 Text(deltaText, style = NoopType.caption, color = Palette.textTertiary, modifier = Modifier.weight(1f))
             } else {
@@ -2103,14 +2098,14 @@ private fun StageRow(label: String, last: Double, typical: Double?, color: Color
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(Metrics.progressHeight)
-                .clip(RoundedCornerShape(Metrics.cornerPill))
-                .background(Palette.surfaceInset)
+                .height(16.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .hatchedTrack()
                 .semantics { contentDescription = "$label ${tr("minutes vs your typical bar")}" }
                 .drawBehind {
                     // last-night fill
                     if (fillFrac > 0f) {
-                        drawRoundRectFill(color, fillFrac)
+                        drawRect(color, size = Size(size.width * fillFrac, size.height))
                     }
                     // typical marker
                     if (markerFrac != null) {
@@ -2139,75 +2134,44 @@ private fun DrawScope.drawRoundRectFill(color: Color, frac: Float) {
     )
 }
 
-// MARK: - 4. 14-day asleep-hours trend
+// MARK: - 4. The last week: slept against needed, then the debt it leaves
 
 @Composable
 private fun DurationTrend(m: SleepModel) {
-    val pts = m.trendHours
-    val avg = pts.averageOrNull()
+    val dates = m.trendDates.map { runCatching { LocalDate.parse(it) }.getOrNull() }
+    val end = dates.lastOrNull()
+    fun week(values: List<Double>): List<DayValue> {
+        val byDay = dates.zip(values).mapNotNull { (d, v) -> d?.let { it to v } }.toMap()
+        return end?.let { calendarDays(byDay, it, 7) }.orEmpty()
+    }
+    val slept = week(m.trendHours)
+    val needed = week(m.trendNeedHours)
+    val debt = week(m.trendDebtHours)
+    val seen = (slept + needed).mapNotNull { it.value }
+    if (slept.count { it.value != null } < 2) {
+        NoopCard { TrendPlaceholder() }
+        return
+    }
     Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-        SectionHeader(tr("Trend"), trailing = tr("Last 14 days"))
-        ChartCard(
-            title = tr("Hours asleep"),
-            subtitle = tr("Per night, trailing 14 days"),
-            trailing = avg?.let { "${String.format(Locale.getDefault(), "%.1f h", it)} ${tr("avg")}" },
-            tint = Palette.restColor,
-            footer = {
-                ChartFooter(
-                    listOf(
-                        tr("Avg") to (avg?.let { String.format(Locale.getDefault(), "%.1f h", it) } ?: "—"),
-                        tr("Min") to (pts.minOrNull()?.let { String.format(Locale.getDefault(), "%.1f h", it) } ?: "—"),
-                        tr("Max") to (pts.maxOrNull()?.let { String.format(Locale.getDefault(), "%.1f h", it) } ?: "—"),
-                        tr("Nights") to "${pts.size}",
-                    ),
+        NoopCard {
+            Column(verticalArrangement = Arrangement.spacedBy(Metrics.space14)) {
+                ChartTitle(tr("Slept vs needed"))
+                TrendLegend(listOf(tr("Slept") to Palette.restColor, tr("Needed") to Palette.statusPositive))
+                DualWeekChart(
+                    first = DualSeries(slept, Palette.restColor, { Palette.restColor }, ::hoursLabel),
+                    second = DualSeries(needed, Palette.statusPositive.copy(alpha = 0.7f), { Palette.statusPositive }, ::hoursLabel),
+                    domain = (seen.min() - 0.4)..(seen.max() + 0.2),
+                    description = tr("Sleep hours trend chart"),
                 )
-            },
-        ) {
-            if (pts.size >= 2) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    LineChart(
-                        values = pts,
-                        modifier = Modifier.fillMaxWidth().height(Metrics.compactChartHeight)
-                            .semantics { contentDescription = tr("Sleep hours trend chart") },
-                        color = Palette.restColor,
-                        fill = true,
-                        selectionEnabled = true,
-                    )
-                    DateAxisRow(m.trendDates)
-                }
-            } else {
-                TrendPlaceholder()
             }
         }
-
-        ChartCard(
-            title = tr("Sleep Debt"),
-            subtitle = tr("Hours of sleep debt per day"),
-            trailing = m.trendDebtHours.lastOrNull()?.let { String.format(Locale.getDefault(), "%.1f h", it) },
-            tint = Palette.restColor,
-            footer = {
-                ChartFooter(
-                    listOf(
-                        tr("Avg") to (m.trendDebtHours.averageOrNull()?.let { String.format(Locale.getDefault(), "%.1f h", it) } ?: "—"),
-                        tr("Max") to (m.trendDebtHours.maxOrNull()?.let { String.format(Locale.getDefault(), "%.1f h", it) } ?: "—"),
-                        tr("Days") to "${m.trendDebtHours.size}",
-                    ),
+        NoopCard {
+            Column(verticalArrangement = Arrangement.spacedBy(Metrics.space14)) {
+                ChartTitle(tr("Sleep Debt"))
+                PeriodChart(
+                    days = debt, style = PeriodStyle.Bars, color = Palette.statusWarning,
+                    description = tr("Sleep Debt"), format = ::hoursLabel, chartHeight = 190.dp,
                 )
-            },
-        ) {
-            if (m.trendDebtHours.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    BarChart(
-                        values = m.trendDebtHours,
-                        modifier = Modifier.fillMaxWidth().height(Metrics.compactChartHeight)
-                            .semantics { contentDescription = tr("Sleep debt trend chart") },
-                        color = Palette.statusWarning,
-                        selectionEnabled = true,
-                    )
-                    DateAxisRow(m.trendDates)
-                }
-            } else {
-                TrendPlaceholder()
             }
         }
     }
@@ -2244,29 +2208,6 @@ private fun TrendLegend(items: List<Pair<String, Color>>) {
     }
 }
 
-@Composable
-private fun DateAxisRow(days: List<String>) {
-    if (days.isEmpty()) return
-    val labels = listOf(
-        days.firstOrNull(),
-        days.getOrNull(days.lastIndex / 2),
-        days.lastOrNull(),
-    ).map { it?.let(::shortDayLabel).orEmpty() }
-    Row(modifier = Modifier.fillMaxWidth()) {
-        labels.forEachIndexed { i, label ->
-            Text(
-                text = label,
-                textAlign = axisLabelAlign(i),
-                style = NoopType.footnote,
-                color = Palette.textTertiary,
-                modifier = Modifier.weight(1f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
 // MARK: - ChartCard / ChartFooter (local — mirror the macOS ChartCard the screen used)
 
 /**
@@ -2287,7 +2228,7 @@ private fun ChartCard(
         Column(verticalArrangement = Arrangement.spacedBy(Metrics.space14)) {
             Row(verticalAlignment = Alignment.Top) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(title, style = NoopType.headline, color = Palette.textPrimary)
+                    Text(title.uppercase(Locale.getDefault()), style = NoopType.cardTitle, color = Palette.textPrimary)
                     if (subtitle.isNotEmpty()) Text(subtitle, style = NoopType.footnote, color = Palette.textSecondary)
                 }
                 if (trailing != null) {
@@ -3036,11 +2977,7 @@ internal fun parsePersistedSegments(json: String?): List<PersistedSegment>? {
 
 // MARK: - Hours vs Needed card
 
-/**
- * A standalone "Hours vs Needed" card: a gradient slept/needed bar, a stacked component bar
- * (Healthy Minimum / Strain buffer / Debt repayment) and a slept/needed/debt footer. The
- * trend arrow compares the last two nights' hours. (PR #260)
- */
+/** Last night's sleep against the need, as two bars on one scale, plus the debt. (PR #260) */
 @Composable
 internal fun HoursVsNeededCard(m: SleepModel) {
     // trendHours.last() is the most-recent night's ASLEEP total (totalSleepMin / 60) over the
@@ -3050,87 +2987,39 @@ internal fun HoursVsNeededCard(m: SleepModel) {
     val neededH = (m.trendNeedHours.lastOrNull() ?: 8.0)
     val debtH = m.trendDebtHours.lastOrNull() ?: 0.0
     val score = (sleptH / neededH * 100.0).coerceIn(0.0, 100.0)
-    val trendArrow = if (m.trendHours.size >= 2) {
-        val delta = m.trendHours.last() - m.trendHours[m.trendHours.lastIndex - 1]
-        when {
-            delta > 0.25 -> "↑"
-            delta < -0.25 -> "↓"
-            else -> "→"
-        }
-    } else "→"
-    val arrowColor = when (trendArrow) {
-        "↑" -> Palette.statusPositive
-        "↓" -> Palette.statusCritical
-        else -> Palette.textTertiary
-    }
+    val widest = maxOf(sleptH, neededH, 0.1)
 
-    NoopCard(padding = Metrics.cardPadding, tint = Palette.restColor) {
+    NoopCard(padding = Metrics.cardPadding) {
         Column(verticalArrangement = Arrangement.spacedBy(Metrics.space14)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(tr("Hours vs Needed"), style = NoopType.headline, color = Palette.textPrimary)
-                }
-                Text(trendArrow, style = NoopType.title2, color = arrowColor)
-                Spacer(Modifier.width(Metrics.space6))
-                Text("${score.roundToInt()}%", style = NoopType.chartValue, color = Palette.restColor)
+                ChartTitle(tr("Hours vs Needed"), modifier = Modifier.weight(1f))
+                Text("${score.roundToInt()}%", style = NoopType.number(26f, FontWeight.Bold), color = Palette.textPrimary)
             }
-
-            // Gradient progress bar: slept / needed.
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(Metrics.progressHeight)
-                    .clip(RoundedCornerShape(Metrics.cornerPill))
-                    .background(Palette.surfaceInset)
-                    .semantics { contentDescription = "${tr("Hours vs Needed progress bar")}, ${score.roundToInt()} ${tr("percent")}" },
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth((sleptH / neededH).coerceIn(0.0, 1.0).toFloat())
-                        .height(Metrics.progressHeight)
-                        .clip(RoundedCornerShape(Metrics.cornerPill))
-                        .background(Brush.horizontalGradient(listOf(Palette.restDeep, Palette.restBright))),
-                )
-            }
-
-            // Stacked component bar: Healthy Min / Strain buffer / Debt repayment.
-            val healthyMin = 7.0
-            val strainBuffer = (neededH - healthyMin).coerceAtLeast(0.0)
-            val debtRepay = debtH.coerceAtLeast(0.0)
-            val totalBar = (healthyMin + strainBuffer + debtRepay).coerceAtLeast(1.0)
-            Row(modifier = Modifier.fillMaxWidth().height(Metrics.space8).clip(RoundedCornerShape(Metrics.cornerPill))) {
-                Box(modifier = Modifier.weight((healthyMin / totalBar).toFloat()).fillMaxHeight().background(Palette.restColor))
-                if (strainBuffer > 0) Box(modifier = Modifier.weight((strainBuffer / totalBar).toFloat()).fillMaxHeight().background(Palette.strain066))
-                if (debtRepay > 0) Box(modifier = Modifier.weight((debtRepay / totalBar).toFloat()).fillMaxHeight().background(Palette.statusWarning))
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(Metrics.space14)) {
-                LegendDot(tr("Healthy Min"), Palette.restColor)
-                LegendDot(tr("Strain"), Palette.strain066)
-                LegendDot(tr("Debt"), Palette.statusWarning)
-            }
-
+            HoursBar(tr("Slept"), sleptH, widest, Palette.restColor)
+            HoursBar(tr("Needed"), neededH, widest, Palette.statusPositive)
             Hairline()
-            Row(modifier = Modifier.fillMaxWidth()) {
-                listOf(
-                    tr("Slept") to String.format(Locale.getDefault(), "%.1f h", sleptH),
-                    tr("Needed") to String.format(Locale.getDefault(), "%.1f h", neededH),
-                    tr("Debt") to if (debtH > 0.05) String.format(Locale.getDefault(), "%.1f h", debtH) else tr("None"),
-                ).forEach { (lbl, v) ->
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(lbl, style = NoopType.caption, color = Palette.textTertiary)
-                        Text(v, style = NoopType.number(16f, FontWeight.Bold), color = Palette.textPrimary)
-                    }
-                }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("Debt"), style = NoopType.body, color = Palette.textSecondary, modifier = Modifier.weight(1f))
+                Text(
+                    if (debtH > 0.05) hoursLabel(debtH) else tr("None"),
+                    style = NoopType.number(16f, FontWeight.Bold), color = Palette.textPrimary,
+                )
             }
         }
     }
 }
 
+/** One labelled duration bar; both bars of the card share [widest] so their lengths compare. */
 @Composable
-private fun LegendDot(label: String, color: Color) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Metrics.space4)) {
-        Box(modifier = Modifier.size(Metrics.space6).clip(RoundedCornerShape(50)).background(color))
-        Text(label, style = NoopType.footnote, color = Palette.textTertiary)
+private fun HoursBar(label: String, hours: Double, widest: Double, color: Color) {
+    Column(verticalArrangement = Arrangement.spacedBy(Metrics.space6)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label.uppercase(Locale.getDefault()), style = NoopType.cardTitle, color = Palette.textSecondary, modifier = Modifier.weight(1f))
+            Text(hoursLabel(hours), style = NoopType.number(18f, FontWeight.Bold), color = color)
+        }
+        Box(Modifier.fillMaxWidth().height(16.dp).clip(RoundedCornerShape(4.dp)).hatchedTrack()) {
+            Box(Modifier.fillMaxWidth((hours / widest).coerceIn(0.0, 1.0).toFloat()).height(16.dp).background(color))
+        }
     }
 }
 
@@ -3173,126 +3062,74 @@ internal fun SleepConsistencyCard(sleeps: List<SleepSession>) {
         abs(t.bedHour - typicalBed) <= threshold && abs(t.wakeHour - typicalWake) <= threshold
     }
     val consistencyPct = (consistentNights.toFloat() / timings.size * 100f).coerceIn(0f, 100f)
-    val typicalBedLabel = run {
-        val h = ((typicalBed + 24f) % 24f).toInt()
-        String.format(Locale.US, "%02d:00", h)
-    }
-    val typicalWakeLabel = String.format(Locale.US, "%02d:00", typicalWake.toInt().coerceIn(0, 23))
-
-    // Y from −4h (20:00) to 18h (18:00 next day) — matches the 6 PM sensor-read window cap.
-    val yMin = -4f; val yMax = 18f; val yRange = yMax - yMin
-
-    fun hourToLabel(h: Float): String {
-        val norm = ((h % 24f) + 24f) % 24f
-        return String.format(Locale.US, "%02d:00", norm.toInt())
+    fun clock(h: Float): String {
+        val minutes = (((h % 24f) + 24f) % 24f * 60f).roundToInt() % 1440
+        return String.format(Locale.US, "%02d:%02d", minutes / 60, minutes % 60)
     }
 
-    NoopCard(padding = Metrics.cardPadding, tint = Palette.restColor) {
+    // The score reads every recent night; the graph shows the last seven, on an axis fitted to them.
+    val shown = timings.takeLast(7)
+    val yMin = kotlin.math.floor(minOf(shown.minOf { it.bedHour }, typicalBed) - 0.75f)
+    val yMax = kotlin.math.ceil(maxOf(shown.maxOf { it.wakeHour }, typicalWake) + 0.75f)
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+
+    NoopCard(padding = Metrics.cardPadding) {
         Column(verticalArrangement = Arrangement.spacedBy(Metrics.space14)) {
-            // Header: title + trend-score.
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(tr("Bedtime & wake time"), style = NoopType.headline, color = Palette.textPrimary)
-                    Text(tr("Sleep window over recent nights"), style = NoopType.footnote, color = Palette.textSecondary)
-                }
-                Text("${consistencyPct.roundToInt()}%", style = NoopType.chartValue, color = Palette.restColor)
+                ChartTitle(tr("Bedtime & wake time"), modifier = Modifier.weight(1f))
+                Text("${consistencyPct.roundToInt()}%", style = NoopType.number(26f, FontWeight.Bold), color = Palette.textPrimary)
             }
-
-            // Canvas chart — clipped so bars never bleed outside the 160dp box. The nightly
-            // sleep-window bars + wake marker read in the Rest world's indigo; the bed marker keeps
-            // the periwinkle (metricPurple) so the two overlays stay distinguishable. (Bevel)
-            val accentColor = Palette.restColor
-            val purpleColor = Palette.metricPurple
-            val hairlineColor = Palette.hairline
-            val labelArgb = Palette.textTertiary.toArgb()
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(160.dp)
-                    .clip(RoundedCornerShape(Metrics.cornerSm))
-                    .semantics { contentDescription = tr("Sleep consistency nightly bed and wake chart") }
-                    .drawBehind {
-                        val yAxisW = 52f
-                        val chartW = size.width - yAxisW
-                        val chartH = size.height
-
-                        val gridHours = listOf(-4f, 0f, 4f, 8f, 12f, 16f)
-                        // The top "20:00" was drawn at x=0 with its baseline pinned to y=20, so its
-                        // glyphs bled above the chart top and into the card's rounded top-left corner and
-                        // got cropped (#443). Fix: a smaller label that fits the 52px gutter, and a
-                        // baseline that's CENTRED on each gridline then clamped so the full glyph
-                        // (ascent..descent) clears the rounded corners (cornerSm, in px) top and bottom.
-                        val cornerPx = Metrics.cornerSm.toPx()
-                        val paint = android.graphics.Paint().apply {
-                            color = labelArgb
-                            textSize = 20f
-                            isAntiAlias = true
-                        }
-                        val fm = paint.fontMetrics
-                        gridHours.forEach { h ->
-                            val y = (chartH * ((h - yMin) / yRange)).coerceIn(0f, chartH)
-                            drawLine(color = hairlineColor, start = Offset(yAxisW, y), end = Offset(size.width, y), strokeWidth = 1f)
-                            val baseline = (y - (fm.ascent + fm.descent) / 2f)
-                                .coerceIn(cornerPx - fm.ascent, chartH - fm.descent)
-                            // Small left inset (4px) keeps the text off the very edge; at these clamped
-                            // baselines every label sits clear of the rounded corner arc.
-                            drawContext.canvas.nativeCanvas.drawText(hourToLabel(h), 4f, baseline, paint)
-                        }
-
-                        // Per-night bars (bed → wake), coordinates clamped to [0, chartH].
-                        val barW = (chartW / timings.size * 0.6f).coerceAtLeast(4f)
-                        val step = chartW / timings.size
-                        timings.forEachIndexed { i, t ->
-                            val cx = yAxisW + step * i + step / 2f
-                            val rawBedY = chartH * ((t.bedHour - yMin) / yRange)
-                            val rawWakeY = chartH * ((t.wakeHour - yMin) / yRange)
-                            val topY = minOf(rawBedY, rawWakeY).coerceIn(0f, chartH)
-                            val botY = maxOf(rawBedY, rawWakeY).coerceIn(0f, chartH)
-                            val barH = (botY - topY).coerceAtLeast(4f)
-                            drawRoundRect(
-                                color = accentColor.copy(alpha = 0.65f),
-                                topLeft = Offset(cx - barW / 2f, topY),
-                                size = Size(barW, barH),
-                                cornerRadius = CornerRadius(barW / 4f),
-                            )
-                        }
-
-                        // Dashed typical bed (purple) / wake (accent) overlay lines.
-                        val dashLen = 12f; val gapLen = 8f
-                        listOf(typicalBed to purpleColor, typicalWake to accentColor).forEach { (h, col) ->
-                            val y = (chartH * ((h - yMin) / yRange)).coerceIn(0f, chartH)
-                            var x = yAxisW
-                            while (x < size.width) {
-                                drawLine(col.copy(alpha = 0.7f), Offset(x, y), Offset(minOf(x + dashLen, size.width), y), strokeWidth = 2f)
-                                x += dashLen + gapLen
-                            }
-                        }
-                    },
-            ) {}
-
-            // X-axis day labels (first, mid, last).
-            Row(modifier = Modifier.fillMaxWidth().padding(start = 52.dp)) {
-                val xLabels = listOf(
-                    timings.firstOrNull()?.label.orEmpty(),
-                    timings.getOrNull(timings.size / 2)?.label.orEmpty(),
-                    timings.lastOrNull()?.label.orEmpty(),
-                )
-                xLabels.forEachIndexed { i, lbl ->
-                    Text(lbl, textAlign = axisLabelAlign(i), style = NoopType.footnote, color = Palette.textTertiary, modifier = Modifier.weight(1f))
+            Canvas(
+                Modifier.fillMaxWidth().height(260.dp)
+                    .semantics { contentDescription = tr("Sleep consistency nightly bed and wake chart") },
+            ) {
+                val left = 44.dp.toPx()
+                val bottom = size.height - 28.dp.toPx()
+                val slot = (size.width - left) / shown.size
+                fun y(h: Float) = bottom * ((h - yMin) / (yMax - yMin)).coerceIn(0f, 1f)
+                fun label(text: String, style: androidx.compose.ui.text.TextStyle, x: Float, top: Float, centered: Boolean) {
+                    val layout = measurer.measure(text, style, maxLines = 1, softWrap = false)
+                    val start = if (centered) (x - layout.size.width / 2f).coerceAtMost(size.width - layout.size.width) else x
+                    drawText(layout, topLeft = Offset(start, top))
+                }
+                val axis = NoopType.caption.copy(color = Palette.textTertiary, fontWeight = FontWeight.Medium)
+                var tick = yMin + 1f
+                while (tick < yMax) {
+                    drawLine(Palette.textPrimary.copy(alpha = 0.07f), Offset(left, y(tick)), Offset(size.width, y(tick)), 1.dp.toPx())
+                    label(clock(tick), axis, 0f, y(tick) - 8.dp.toPx(), centered = false)
+                    tick += 2f
+                }
+                val w = minOf(slot * 0.42f, 20.dp.toPx())
+                shown.forEachIndexed { i, t ->
+                    val last = i == shown.lastIndex
+                    val cx = left + slot * i + slot / 2f
+                    val top = y(minOf(t.bedHour, t.wakeHour))
+                    val end = y(maxOf(t.bedHour, t.wakeHour))
+                    drawRoundRect(
+                        if (last) Palette.restColor else Palette.textTertiary.copy(alpha = 0.55f),
+                        Offset(cx - w / 2f, top), Size(w, (end - top).coerceAtLeast(3.dp.toPx())), CornerRadius(3.dp.toPx()),
+                    )
+                    if (last) {
+                        val time = NoopType.number(13f, FontWeight.Bold).copy(color = Palette.textPrimary)
+                        label(clock(t.bedHour), time, cx, (top - 20.dp.toPx()).coerceAtLeast(0f), centered = true)
+                        label(clock(t.wakeHour), time, cx, end + 3.dp.toPx(), centered = true)
+                    }
+                    label(
+                        t.label, axis.copy(color = if (last) Palette.textPrimary else Palette.textTertiary),
+                        cx, bottom + 10.dp.toPx(), centered = true,
+                    )
+                }
+                val dash = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))
+                listOf(typicalBed, typicalWake).forEach { h ->
+                    drawLine(Palette.textSecondary, Offset(left, y(h)), Offset(size.width, y(h)), 1.dp.toPx(), pathEffect = dash)
                 }
             }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(Metrics.space14)) {
-                LegendDot("${tr("Typical bedtime")}  $typicalBedLabel", Palette.metricPurple)
-                LegendDot("${tr("Wake")}  $typicalWakeLabel", Palette.restColor)
-            }
-
             Hairline()
             Row(modifier = Modifier.fillMaxWidth()) {
                 listOf(
-                    tr("Score") to "${consistencyPct.roundToInt()}%",
+                    tr("Usual bedtime") to clock(typicalBed),
+                    tr("Usual wake") to clock(typicalWake),
                     tr("Variation") to "± ${((bedSdH + wakeSdH) / 2f * 60f).roundToInt()} min",
-                    tr("Nights") to "${recent.size}",
                 ).forEach { (lbl, v) ->
                     Column(modifier = Modifier.weight(1f)) {
                         Text(lbl, style = NoopType.caption, color = Palette.textTertiary)

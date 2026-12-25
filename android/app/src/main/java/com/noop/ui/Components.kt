@@ -313,6 +313,15 @@ fun SectionHeader(
 
 // MARK: - Grouped rows, one surface for a list of measures instead of one card per measure
 
+/** The screen canvas: a cool slate at the top settling into the base graphite. Flat in the light theme. */
+fun Modifier.screenCanvas(): Modifier =
+    if (Palette.isLight) background(Palette.surfaceBase)
+    else background(
+        androidx.compose.ui.graphics.Brush.verticalGradient(
+            0f to Color(0xFF263037), 0.38f to Palette.surfaceBase, 1f to Palette.surfaceBase,
+        ),
+    )
+
 /** A single card surface whose rows are separated by hairlines. */
 @Composable
 fun GroupedRows(
@@ -690,7 +699,7 @@ fun <T> SegmentedPillControl(
     // history builds. Defaulted so every existing call site is untouched.
     enabled: (T) -> Boolean = { true },
 ) {
-    val outerShape = RoundedCornerShape(50)
+    val outerShape = RoundedCornerShape(12.dp)
     // The track is a fixed-height pill; the selected pill FILLS that height so its inset is EQUAL on
     // every side (container padding 4, pill horizontal padding only). The old compact pill inside a
     // taller row left more vertical margin than horizontal — it read as off-centre. Mirrors iOS's
@@ -708,7 +717,7 @@ fun <T> SegmentedPillControl(
             val selected = item == selection
             val itemEnabled = enabled(item)
             // Selection is a raised neutral segment. The accent stays free for the actions around it.
-            val pillShape = RoundedCornerShape(50)
+            val pillShape = RoundedCornerShape(9.dp)
             val pillBg = if (selected) {
                 Modifier.background(if (Palette.isLight) Palette.surfaceRaised else Palette.hairlineStrong, pillShape)
             } else {
@@ -1267,7 +1276,7 @@ fun ScreenScaffold(
     // two paths share one body.
     val columnModifier: Modifier =
         if (topBackground == null) {
-            modifier.fillMaxWidth().background(Palette.surfaceBase)
+            modifier.fillMaxWidth().screenCanvas()
         } else {
             Modifier.fillMaxWidth()
         }
@@ -1322,7 +1331,7 @@ fun ScreenScaffold(
         // Pull the scene up by the status-bar inset (the Scaffold already pushed this content below the
         // bar), so the scene bleeds behind the status bar rather than starting under it.
         val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-        Box(modifier = modifier.fillMaxSize().background(Palette.surfaceBase)) {
+        Box(modifier = modifier.fillMaxSize().screenCanvas()) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1414,7 +1423,7 @@ fun LazyScreenScaffold(
     // the gap above the first row, exactly like ScreenScaffold's `padding(top = topPadding)`).
     val listModifier: Modifier =
         if (topBackground == null) {
-            modifier.fillMaxWidth().background(Palette.surfaceBase)
+            modifier.fillMaxWidth().screenCanvas()
         } else {
             Modifier.fillMaxWidth()
         }
@@ -1443,7 +1452,7 @@ fun LazyScreenScaffold(
         // compositing layer (an empty graphicsLayer {}) so the scene rasterises once and replays as a
         // texture on every scroll frame instead of being re-issued under the scrolling rows.
         val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-        Box(modifier = modifier.fillMaxSize().background(Palette.surfaceBase)) {
+        Box(modifier = modifier.fillMaxSize().screenCanvas()) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()

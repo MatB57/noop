@@ -1104,6 +1104,20 @@ fun TodayScreen(
             }
         }
 
+        item {
+            // The week behind today's rings: Charge and Effort on one graph, each on its own axis.
+            EffortRecoveryCard(
+                recovery = remember(days) { weekPoints(days) { it.recovery } },
+                effort = remember(days, liveTodayStrain, selectedDay) {
+                    val stored = weekPoints(days) { it.strain }
+                    val live = liveTodayStrain?.takeIf { selectedDayOffset == 0 }
+                    if (live == null) stored else stored + (todayDate to live)
+                },
+                end = todayDate.minusDays(selectedDayOffset.toLong()),
+                effortScale = effortScale,
+            )
+        }
+
         // A full-day heart-rate timeline sits directly after the score hero, so today's signal is easy to
         // reach before the longer summaries. The chart keeps its live stream and banked-data fallbacks.
         item {
@@ -2071,7 +2085,7 @@ private fun SummaryCard(title: String, modifier: Modifier, onClick: () -> Unit, 
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(Metrics.space10)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, style = NoopType.headline, color = Palette.textPrimary, modifier = Modifier.weight(1f))
+                Text(title.uppercase(Locale.getDefault()), style = NoopType.cardTitle, color = Palette.textPrimary, modifier = Modifier.weight(1f))
                 Icon(
                     Icons.AutoMirrored.Filled.KeyboardArrowRight,
                     contentDescription = null,
@@ -3561,6 +3575,12 @@ internal data class LastCharge(val value: Double, val caption: String)
 
 /** "d MMM" for a stored `yyyy-MM-dd` day key, used by the carried-over Charge caption (#543). Parses
  *  the key and falls back to the raw key so the caption is never empty. Mirrors iOS lastChargeDateFmt. */
+private fun weekPoints(days: List<DailyMetric>, value: (DailyMetric) -> Double?): Map<LocalDate, Double> =
+    days.mapNotNull { d ->
+        val v = value(d)?.takeIf { it.isFinite() } ?: return@mapNotNull null
+        runCatching { LocalDate.parse(d.day) }.getOrNull()?.let { it to v }
+    }.toMap()
+
 internal fun lastChargeDateLabel(dayKey: String): String =
     runCatching {
         LocalDate.parse(dayKey).format(DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()))
@@ -4025,7 +4045,7 @@ private fun MetricGrid(
                 label = tr("HRV"),
                 value = v?.let { "${it.roundToInt()}" } ?: NO_DATA,
                 unit = if (v != null) "ms" else "",
-                tint = Palette.metricCyan,
+                tint = Palette.vitalLine,
                 spark = w.hrv,
             )
         },
@@ -4035,7 +4055,7 @@ private fun MetricGrid(
                 label = tr("Rest HR"),
                 value = v?.toString() ?: NO_DATA,
                 unit = if (v != null) "bpm" else "",
-                tint = Palette.metricRose,
+                tint = Palette.vitalLine,
                 spark = w.rhr,
             )
         },

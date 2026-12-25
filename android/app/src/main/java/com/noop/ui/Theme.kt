@@ -137,6 +137,8 @@ object Palette {
     val effortBright get() = if (isClassic) classic.effortBright else active.effortBright
     val effortGlow get() = if (isClassic) classic.effortColor else active.effortGlow
 
+    /** HRV and resting heart rate share one calm blue wherever they are drawn. */
+    val vitalLine get() = if (isLight) metricPurple else Color(0xFF7DB0EA)
     val restColor get() = if (isClassic) classic.restColor else active.restColor
     val restDeep get() = if (isClassic) classic.restDeep else active.restDeep
     val restBright get() = if (isClassic) classic.restBright else active.restBright
@@ -441,6 +443,11 @@ object NoopType {
     val subhead = TextStyle(fontFamily = sans, fontWeight = FontWeight.Normal, fontSize = 13.sp)
     val caption = TextStyle(fontFamily = sans, fontWeight = FontWeight.Normal, fontSize = 12.sp)
     val footnote = TextStyle(fontFamily = sans, fontWeight = FontWeight.Normal, fontSize = 11.sp)
+
+    /** Chart-card title: 13 / Bold, tracked, ALL-CAPS at use site. */
+    val cardTitle = TextStyle(
+        fontFamily = sans, fontWeight = FontWeight.Bold, fontSize = 13.sp, letterSpacing = 1.1.sp,
+    )
 
     /** Overline 11 / Bold, +0.8 tracking, ALL-CAPS at use site. */
     val overline = TextStyle(

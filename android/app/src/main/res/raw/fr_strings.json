@@ -4400,5 +4400,21 @@
 "Import wearable data": "Importer des données de capteur",
 "Back up or restore": "Sauvegarder ou restaurer",
 "Restore backup": "Restaurer une sauvegarde",
-"Could not remove Apple Health imported data.": "Impossible de supprimer les données importées d'Apple Santé."
+"Could not remove Apple Health imported data.": "Impossible de supprimer les données importées d'Apple Santé.",
+"No readings in this period.": "Aucune mesure sur cette période.",
+"on average": "en moyenne",
+"Effort and Charge": "Effort et charge",
+"Effort and Charge over the last 7 days": "Effort et charge sur les 7 derniers jours",
+"Next period": "Période suivante",
+"Previous period": "Période précédente",
+"vs previous week": "vs semaine préc.",
+"vs previous month": "vs mois préc.",
+"vs previous period": "vs période préc.",
+"Variation": "Variation",
+"Your average is below your usual range (%1 to %2).": "Ta moyenne est sous ta plage habituelle (%1 à %2).",
+"Your average is above your usual range (%1 to %2).": "Ta moyenne est au-dessus de ta plage habituelle (%1 à %2).",
+"Your average is inside your usual range (%1 to %2).": "Ta moyenne est dans ta plage habituelle (%1 à %2).",
+"Slept vs needed": "Sommeil et besoin",
+"Usual bedtime": "Coucher habituel",
+"Usual wake": "Réveil habituel"
 }
