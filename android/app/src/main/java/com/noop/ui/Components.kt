@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
@@ -68,6 +69,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -190,12 +192,12 @@ fun ScoreProgressRing(
     )
     Box(modifier = modifier.size(diameter), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
-            val stroke = size.minDimension * 0.075f
+            val stroke = size.minDimension * 0.085f
             val inset = stroke / 2f
             val arcSize = Size(size.width - stroke, size.height - stroke)
             val topLeft = Offset(inset, inset)
             drawArc(
-                color = Color.White.copy(alpha = 0.12f),
+                color = Palette.surfaceInset,
                 startAngle = -90f,
                 sweepAngle = 360f,
                 useCenter = false,
@@ -285,6 +287,10 @@ fun Overline(text: String, modifier: Modifier = Modifier, color: Color = Palette
 
 // MARK: - Section header
 
+/**
+ * One title, then at most one quiet line of context under it. [overline] and [trailing] share that line:
+ * a tracked kicker above every title competed with the title itself and pushed the content down.
+ */
 @Composable
 fun SectionHeader(
     title: String,
@@ -292,28 +298,114 @@ fun SectionHeader(
     trailing: String? = null,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            if (overline != null) Overline(overline)
-            Text(title, style = NoopType.title2, color = Palette.textPrimary)
+    val context = listOfNotNull(overline, trailing).filter { it.isNotBlank() }.joinToString(" · ")
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(title, style = NoopType.title2, color = Palette.textPrimary)
+        if (context.isNotEmpty()) {
+            Text(
+                context.replaceFirstChar { it.uppercase() },
+                style = NoopType.subhead,
+                color = Palette.textTertiary,
+            )
         }
-        if (trailing != null) {
-            Text(trailing, style = NoopType.footnote, color = Palette.textSecondary)
+    }
+}
+
+// MARK: - Grouped rows, one surface for a list of measures instead of one card per measure
+
+/** A single card surface whose rows are separated by hairlines. */
+@Composable
+fun GroupedRows(
+    count: Int,
+    modifier: Modifier = Modifier,
+    dividerInset: Dp = Metrics.space16,
+    row: @Composable (Int) -> Unit,
+) {
+    NoopCard(modifier = modifier, padding = 0.dp) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            repeat(count) { index ->
+                row(index)
+                if (index < count - 1) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(start = dividerInset)
+                            .height(Metrics.divider)
+                            .background(Palette.hairline),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Label, recent curve, value: the shared row for every measure that has a short history. */
+@Composable
+fun MetricTrendRow(
+    label: String,
+    value: String,
+    unit: String = "",
+    spark: List<Double> = emptyList(),
+    color: Color,
+    note: String? = null,
+    onClick: (() -> Unit)? = null,
+) {
+    val spoken = listOfNotNull(label, "$value $unit".trim(), note).joinToString(", ")
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .heightIn(min = 60.dp)
+            .padding(horizontal = Metrics.space16, vertical = Metrics.space10)
+            .clearAndSetSemantics { contentDescription = spoken },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Metrics.space12),
+    ) {
+        Text(label, style = NoopType.body, color = Palette.textPrimary, modifier = Modifier.weight(1f))
+        Box(Modifier.width(72.dp)) {
+            if (spark.size >= 2) Sparkline(values = spark, color = color)
+        }
+        Column(horizontalAlignment = Alignment.End, modifier = Modifier.widthIn(min = 76.dp)) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(
+                    value,
+                    style = NoopType.number(20f, FontWeight.Bold),
+                    color = if (value == "—") Palette.textTertiary else Palette.textPrimary,
+                    maxLines = 1,
+                )
+                if (unit.isNotEmpty()) {
+                    Text(
+                        " $unit",
+                        style = NoopType.caption,
+                        color = Palette.textTertiary,
+                        maxLines = 1,
+                        modifier = Modifier.padding(bottom = 2.dp),
+                    )
+                }
+            }
+            if (note != null) Text(note, style = NoopType.caption, color = Palette.textTertiary, maxLines = 1)
         }
     }
 }
 
 // MARK: - StrandTone (ported from StrandDesign/StatePill.swift)
 
-enum class StrandTone(val color: Color) {
-    Neutral(Palette.textSecondary),
-    Accent(Palette.accent),
-    Positive(Palette.statusPositive),
-    Warning(Palette.statusWarning),
-    Critical(Palette.statusCritical),
+enum class StrandTone {
+    Neutral,
+    Accent,
+    Positive,
+    Warning,
+    Critical;
+
+    // Resolved on read: a stored colour froze whichever theme was active when the enum first loaded.
+    val color: Color
+        get() = when (this) {
+            Neutral -> Palette.textSecondary
+            Accent -> Palette.accent
+            Positive -> Palette.statusPositive
+            Warning -> Palette.statusWarning
+            Critical -> Palette.statusCritical
+        }
 }
 
 // MARK: - ConnectionDot — tiny status dot with optional breathing pulse halo
@@ -407,8 +499,7 @@ fun StatePill(
     Row(
         modifier = modifier
             .clip(shape)
-            .background(tone.color.copy(alpha = 0.12f))
-            .border(1.dp, tone.color.copy(alpha = 0.32f), shape)
+            .background(tone.color.copy(alpha = 0.14f))
             .padding(horizontal = 10.dp, vertical = 5.dp)
             .semantics { contentDescription = title },
         verticalAlignment = Alignment.CenterVertically,
@@ -431,7 +522,6 @@ fun SourceBadge(text: String, tint: Color = Palette.accent, modifier: Modifier =
         modifier = modifier
             .clip(shape)
             .background(tint.copy(alpha = 0.14f))
-            .border(1.dp, tint.copy(alpha = 0.30f), shape)
             .padding(horizontal = 8.dp, vertical = 3.dp),
     )
 }
@@ -607,10 +697,9 @@ fun <T> SegmentedPillControl(
     // SegmentedPillControl refresh (segment height 36, pill fills it for an even inset).
     Row(
         modifier = modifier
-            .height(36.dp)
+            .height(40.dp)
             .clip(outerShape)
-            .background(Palette.surfaceInset)
-            .border(1.dp, Palette.hairline, outerShape)
+            .background(Palette.surfaceInset.copy(alpha = if (Palette.isLight) 1f else 0.45f))
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -618,13 +707,10 @@ fun <T> SegmentedPillControl(
         items.forEach { item ->
             val selected = item == selection
             val itemEnabled = enabled(item)
-            // Selected segment is SELECTION CHROME → follows the accent: a gold gradient + gold-deep ink
-            // on dark; a flat blue accent + white ink on light (so light selection matches the blue
-            // chrome, not gold). Unselected stays clear with tertiary text; disabled dims further.
+            // Selection is a raised neutral segment. The accent stays free for the actions around it.
             val pillShape = RoundedCornerShape(50)
             val pillBg = if (selected) {
-                if (Palette.isLight) Modifier.background(Palette.accent, pillShape)
-                else Modifier.background(Brush.linearGradient(*Palette.goldGradient.toTypedArray()), pillShape)
+                Modifier.background(if (Palette.isLight) Palette.surfaceRaised else Palette.hairlineStrong, pillShape)
             } else {
                 Modifier
             }
@@ -640,12 +726,13 @@ fun <T> SegmentedPillControl(
             ) {
                 Text(
                     text = label(item),
-                    style = NoopType.captionNumber,
+                    style = NoopType.captionNumber.copy(
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    ),
                     color = when {
-                        selected && Palette.isLight -> androidx.compose.ui.graphics.Color.White
-                        selected -> Palette.goldDeepText
+                        selected -> Palette.textPrimary
                         !itemEnabled -> Palette.textTertiary.copy(alpha = 0.45f)
-                        else -> Palette.textTertiary
+                        else -> Palette.textSecondary
                     },
                 )
             }

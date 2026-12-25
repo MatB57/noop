@@ -762,8 +762,8 @@ private fun GlassBottomBar(
             Surface(
                 shape = barShape,
                 color = Palette.surfaceRaised,
-                tonalElevation = 1.dp,
-                shadowElevation = 3.dp,
+                tonalElevation = 0.dp,
+                shadowElevation = 8.dp,
                 modifier = Modifier.weight(1f),
             ) {
                 Row(

@@ -370,12 +370,12 @@ object Metrics {
     val space16 = 16.dp
     val space18 = 18.dp
     val space24 = 24.dp
-    val cardRadius = 24.dp
+    val cardRadius = 18.dp
     val cornerXs = 2.dp
     val cornerSm = 12.dp
     val cornerBadge = 6.dp
     val cornerPill = 50.dp
-    val cardPadding = 20.dp
+    val cardPadding = 18.dp
     val gap = 16.dp           // gap between cards
     val sectionGap = 24.dp    // gap between sections
     // #765: the ONE inter-card vertical spacing for a screen's top-level scroll rows. Both ScreenScaffold
@@ -434,18 +434,18 @@ object NoopType {
      *  display(); exposed to mirror StrandFont.displayTracking. */
     fun displayTracking(size: Float = 72f): Float = -size * 0.04f
 
-    val title1 = TextStyle(fontFamily = sans, fontWeight = FontWeight.Bold, fontSize = 28.sp)
-    val title2 = TextStyle(fontFamily = sans, fontWeight = FontWeight.SemiBold, fontSize = 24.sp)
+    val title1 = TextStyle(fontFamily = sans, fontWeight = FontWeight.Bold, fontSize = 28.sp, letterSpacing = (-0.4).sp)
+    val title2 = TextStyle(fontFamily = sans, fontWeight = FontWeight.Bold, fontSize = 20.sp, letterSpacing = (-0.2).sp)
     val headline = TextStyle(fontFamily = sans, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
     val body = TextStyle(fontFamily = sans, fontWeight = FontWeight.Normal, fontSize = 15.sp)
     val subhead = TextStyle(fontFamily = sans, fontWeight = FontWeight.Normal, fontSize = 13.sp)
     val caption = TextStyle(fontFamily = sans, fontWeight = FontWeight.Normal, fontSize = 12.sp)
     val footnote = TextStyle(fontFamily = sans, fontWeight = FontWeight.Normal, fontSize = 11.sp)
 
-    /** Overline 11 / Bold, +1.4 tracking, ALL-CAPS at use site. */
+    /** Overline 11 / Bold, +0.8 tracking, ALL-CAPS at use site. */
     val overline = TextStyle(
         fontFamily = sans, fontWeight = FontWeight.Bold, fontSize = 11.sp,
-        letterSpacing = 1.4.sp,
+        letterSpacing = 0.8.sp,
     )
 
     /** Mono 13 — raw / log views. */
@@ -469,7 +469,7 @@ object NoopType {
     val tileValue = number(24f)
     val tileValueLarge = number(26f)
 
-    const val overlineTracking = 1.4f
+    const val overlineTracking = 0.8f
 }
 
 // MARK: - Material3 bridge
@@ -492,8 +492,16 @@ private fun noopColorScheme(t: PaletteTokens, dark: Boolean): ColorScheme {
         onSurface = t.textPrimary,
         surfaceVariant = t.surfaceOverlay,
         onSurfaceVariant = t.textSecondary,
-        outline = t.hairline,
-        outlineVariant = t.hairlineStrong,
+        // Material tints elevated surfaces with `surfaceTint` and fills switches/menus from the container
+        // roles. Left at their defaults they bring back Material's lilac greys on sheets and dialogs.
+        surfaceTint = t.surfaceRaised,
+        surfaceContainerLowest = t.surfaceBase,
+        surfaceContainerLow = t.surfaceRaised,
+        surfaceContainer = t.surfaceRaised,
+        surfaceContainerHigh = t.surfaceRaised,
+        surfaceContainerHighest = t.surfaceInset,
+        outline = t.hairlineStrong,
+        outlineVariant = t.hairline,
         error = t.statusCritical,
         onError = if (dark) t.surfaceBase else Color(0xFFFFFFFF),
     )
