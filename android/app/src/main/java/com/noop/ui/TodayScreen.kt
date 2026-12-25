@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -533,7 +534,6 @@ fun TodayScreen(
     val liveSessionsEnabled = remember { LiveSessionPrefs.enabled(context) }
     val activeLiveSession by LiveSessionRunner.active.collectAsStateWithLifecycle()
     // S4: the Synthesis card collapses to a one-liner that expands on tap (default collapsed). Mirrors iOS.
-    var synthesisExpanded by remember { mutableStateOf(false) }
     // S5: the Key Metrics grid caps at the first METRICS_COLLAPSED_CAP tiles behind a "Show all metrics"
     // expander, and the Data Sources footer collapses to a single "Synced from: ..." line. Both default
     // collapsed and are NOT persisted, so the home screen reopens compact. Mirrors iOS.
@@ -1091,6 +1091,19 @@ fun TodayScreen(
         }
         }
 
+        // Put a short interpretation directly below the scores, as in the WHOOP home hierarchy.
+        item {
+            Box(modifier = Modifier.fillMaxWidth().staggeredAppear(2)) {
+                SynthesisHeroCard(
+                    day = displayMetric,
+                    recoveryCalibration = recoveryCalibration,
+                    carriedDay = lastScoredRecoveryDay,
+                    days = days,
+                    onOpenReadiness = { showChargeBreakdown = true },
+                )
+            }
+        }
+
         // A full-day heart-rate timeline sits directly after the score hero, so today's signal is easy to
         // reach before the longer summaries. The chart keeps its live stream and banked-data fallbacks.
         item {
@@ -1100,6 +1113,16 @@ fun TodayScreen(
             ) {
                 HeartRateTrendCard(viewModel, days, selectedDay, todayDate)
             }
+        }
+
+        item {
+            TodayHealthStressSummary(
+                hrv = displayMetric?.avgHrv ?: lastVitalsDay?.avgHrv,
+                restingHr = displayMetric?.restingHr ?: lastVitalsDay?.restingHr,
+                stress = stressToday,
+                onOpenHealth = onOpenHealth,
+                onOpenStress = onOpenStress,
+            )
         }
 
         if (selectedDayOffset == 0) {
@@ -1188,52 +1211,6 @@ fun TodayScreen(
                     }
                 }
             }
-            }
-        }
-
-        // Put a short interpretation directly below the scores, as in the WHOOP home hierarchy.
-        item {
-            Box(modifier = Modifier.fillMaxWidth().staggeredAppear(2)) {
-                SynthesisHeroCard(
-                    day = displayMetric,
-                    recoveryCalibration = recoveryCalibration,
-                    carriedDay = lastScoredRecoveryDay,
-                    days = days,
-                    synthesisExpanded = synthesisExpanded,
-                    onToggleSynthesis = { synthesisExpanded = !synthesisExpanded },
-                    onOpenReadiness = { showChargeBreakdown = true },
-                )
-            }
-        }
-
-        item {
-            TodayHealthStressSummary(
-                hrv = displayMetric?.avgHrv ?: lastVitalsDay?.avgHrv,
-                restingHr = displayMetric?.restingHr ?: lastVitalsDay?.restingHr,
-                stress = stressToday,
-                onOpenHealth = onOpenHealth,
-                onOpenStress = onOpenStress,
-            )
-        }
-
-        // LIVE SESSIONS (beta): the compact "Start session · BETA" entry, directly under the hero. Today
-        // only (offset 0 — a session is a now-thing), gated on the Settings beta flag; a RUNNING session
-        // keeps the card visible regardless (it is the designed way back into the dismissed session dialog,
-        // see LiveSessionRunner's lifetime note). The card swaps itself to "Session running" / "Session
-        // ended" (it scopes the runner's per-second snapshot internally, like WorkoutInProgressCard's clock).
-        if (selectedDayOffset == 0 && (liveSessionsEnabled || activeLiveSession != null)) {
-            item {
-                LiveSessionEntryCard(
-                    onOpen = {
-                        // Only BEGIN when nothing is in flight: an active runner (running, or ended and
-                        // holding its unseen summary) is simply re-presented, never displaced — so a tap
-                        // can't silently discard a running session or a summary awaiting its "Done".
-                        if (LiveSessionRunner.active.value == null) {
-                            startOrResumeLiveSession(viewModel, context)
-                        }
-                        showLiveSession = true
-                    },
-                )
             }
         }
 
@@ -1333,21 +1310,17 @@ fun TodayScreen(
         // destination, a dialog over Today. The Box lets the SectionHeader keep its trailing label while
         // the Edit control sits to its right.
         item {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = Metrics.space12)) {
             Box(modifier = Modifier.weight(1f)) {
-                SectionHeader(tr("Key Metrics"), overline = dayLabel, trailing = tr("14-day trend"))
+                SectionHeader(tr("Key Metrics"), trailing = tr("14-day trend"))
             }
-            TextButton(
-                onClick = { showMetricsEditor = true },
-                colors = ButtonDefaults.textButtonColors(contentColor = Palette.accent),
-            ) {
+            IconButton(onClick = { showMetricsEditor = true }) {
                 Icon(
                     Icons.Filled.Tune,
                     contentDescription = tr("Edit Key Metrics"),
-                    modifier = Modifier.size(Metrics.iconSmall),
+                    tint = Palette.textSecondary,
+                    modifier = Modifier.size(20.dp),
                 )
-                Spacer(Modifier.width(4.dp))
-                Text(tr("Edit"), style = NoopType.footnote)
             }
         }
         }
@@ -1380,6 +1353,27 @@ fun TodayScreen(
             )
         }
         }
+        // LIVE SESSIONS (beta): the compact "Start session · BETA" entry, directly under the hero. Today
+        // only (offset 0 — a session is a now-thing), gated on the Settings beta flag; a RUNNING session
+        // keeps the card visible regardless (it is the designed way back into the dismissed session dialog,
+        // see LiveSessionRunner's lifetime note). The card swaps itself to "Session running" / "Session
+        // ended" (it scopes the runner's per-second snapshot internally, like WorkoutInProgressCard's clock).
+        if (selectedDayOffset == 0 && (liveSessionsEnabled || activeLiveSession != null)) {
+            item {
+                LiveSessionEntryCard(
+                    onOpen = {
+                        // Only BEGIN when nothing is in flight: an active runner (running, or ended and
+                        // holding its unseen summary) is simply re-presented, never displaced — so a tap
+                        // can't silently discard a running session or a summary awaiting its "Done".
+                        if (LiveSessionRunner.active.value == null) {
+                            startOrResumeLiveSession(viewModel, context)
+                        }
+                        showLiveSession = true
+                    },
+                )
+            }
+        }
+
         item {
         // #991: same fix as the HR card — TodayWorkoutsSection emits header + card as two siblings, so a
         // Box overlaid them. Stack them in a spaced Column.
@@ -1894,9 +1888,20 @@ private fun TodayDataFreshnessCard(
         connected && bonded -> StrandTone.Neutral
         else -> StrandTone.Neutral
     }
-    NoopCard(padding = 10.dp) {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+    val syncTime = lastSyncAt?.let(::freshnessTimestamp) ?: tr("Not recorded yet")
+    // Collapsed, this is one quiet line: when the last transfer finished, and how to run another one.
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(Palette.surfaceRaised)
+            .padding(start = 14.dp, end = 2.dp),
+    ) {
+        Column(modifier = Modifier.padding(bottom = if (detailsExpanded || backfilling || lastSyncError != null) 12.dp else 0.dp)) {
+            Row(
+                modifier = Modifier.heightIn(min = 48.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 if (backfilling || lastSyncError != null) {
                     StatePill(title = status, tone = statusTone, showsDot = false)
                     Spacer(Modifier.width(10.dp))
@@ -1904,17 +1909,11 @@ private fun TodayDataFreshnessCard(
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(Metrics.cornerSm))
                         .clickable(onClick = { detailsExpanded = !detailsExpanded })
                         .padding(vertical = 6.dp),
                 ) {
                     Text(tr("Last transfer finished"), style = NoopType.caption, color = Palette.textTertiary, maxLines = 1)
-                    Text(
-                        lastSyncAt?.let(::freshnessTimestamp) ?: tr("Not recorded yet"),
-                        style = NoopType.footnote,
-                        color = Palette.textPrimary,
-                        maxLines = 1,
-                    )
+                    Text(syncTime, style = NoopType.captionNumber, color = Palette.textPrimary, maxLines = 1)
                 }
                 IconButton(
                     onClick = if (connected && bonded && !backfilling) onSyncNow else onOpenDevices,
@@ -2010,52 +2009,38 @@ private fun TodayHealthStressSummary(
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val stack = maxWidth < 320.dp || fontScale > 1.3f
         val healthCard: @Composable (Modifier) -> Unit = { modifier ->
-            NoopCard(
-                modifier = modifier
-                    .clip(RoundedCornerShape(Metrics.cardRadius))
-                    .clickable(onClick = onOpenHealth),
-                padding = 14.dp,
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Overline(tr("Health"), color = Palette.textSecondary)
-                    Text(
-                        hrv?.let { "${it.roundToInt()} ms" } ?: NO_DATA,
-                        style = NoopType.number(24f, weight = FontWeight.Bold),
-                        color = if (hrv != null) Palette.textPrimary else Palette.textTertiary,
-                        maxLines = 1,
-                    )
-                    Text(tr("HRV"), style = NoopType.caption, color = Palette.textTertiary)
-                    Text(
-                        restingHr?.let { "${it} bpm" } ?: "${NO_DATA} ${tr("bpm")}",
-                        style = NoopType.footnote,
-                        color = if (restingHr != null) Palette.textSecondary else Palette.textTertiary,
-                        maxLines = 1,
-                    )
-                }
+            SummaryCard(tr("Health"), modifier, onOpenHealth) {
+                SummaryLine(tr("HRV"), hrv?.let { "${it.roundToInt()}" }, "ms")
+                SummaryLine(tr("Rest HR"), restingHr?.toString(), "bpm")
             }
         }
         val stressCard: @Composable (Modifier) -> Unit = { modifier ->
-            NoopCard(
-                modifier = modifier
-                    .clip(RoundedCornerShape(Metrics.cardRadius))
-                    .clickable(onClick = onOpenStress),
-                padding = 14.dp,
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Overline(tr("Stress"), color = Palette.textSecondary)
-                    Text(
-                        stress?.let { String.format(Locale.getDefault(), "%.1f", it) } ?: NO_DATA,
-                        style = NoopType.number(24f, weight = FontWeight.Bold),
-                        color = if (stress != null) Palette.textPrimary else Palette.textTertiary,
-                        maxLines = 1,
+            SummaryCard(tr("Stress"), modifier, onOpenStress) {
+                if (stress != null) {
+                    val band = StressBand.forScore(stress)
+                    SummaryLine(
+                        tr(band.title).lowercase(Locale.getDefault()).replaceFirstChar { it.uppercase() },
+                        String.format(Locale.getDefault(), "%.1f", stress),
+                        "/ 3",
                     )
-                    Text(
-                        stress?.let { tr(StressBand.forScore(it).title).uppercase(Locale.getDefault()) }
-                            ?: tr("No stress score yet"),
-                        style = NoopType.caption,
-                        color = if (stress != null) StressBand.forScore(stress).tone.color else Palette.textTertiary,
-                        maxLines = 2,
-                    )
+                    // Position on the 0 to 3 scale; the band word above carries the meaning.
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(CircleShape)
+                            .background(Palette.surfaceInset),
+                    ) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth((stress / 3.0).toFloat().coerceIn(0.02f, 1f))
+                                .height(6.dp)
+                                .clip(CircleShape)
+                                .background(band.tone.color),
+                        )
+                    }
+                } else {
+                    Text(tr("No stress score yet"), style = NoopType.subhead, color = Palette.textTertiary)
                 }
             }
         }
@@ -2065,11 +2050,58 @@ private fun TodayHealthStressSummary(
                 stressCard(Modifier.fillMaxWidth())
             }
         } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-                healthCard(Modifier.weight(1f))
-                stressCard(Modifier.weight(1f))
+            Row(
+                modifier = Modifier.height(IntrinsicSize.Max),
+                horizontalArrangement = Arrangement.spacedBy(Metrics.space12),
+            ) {
+                healthCard(Modifier.weight(1f).fillMaxHeight())
+                stressCard(Modifier.weight(1f).fillMaxHeight())
             }
         }
+    }
+}
+
+@Composable
+private fun SummaryCard(title: String, modifier: Modifier, onClick: () -> Unit, content: @Composable () -> Unit) {
+    NoopCard(
+        modifier = modifier
+            .clip(RoundedCornerShape(Metrics.cardRadius))
+            .clickable(onClick = onClick),
+        padding = Metrics.space16,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(Metrics.space10)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = NoopType.headline, color = Palette.textPrimary, modifier = Modifier.weight(1f))
+                Icon(
+                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = Palette.textTertiary,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            content()
+        }
+    }
+}
+
+@Composable
+private fun SummaryLine(label: String, value: String?, unit: String) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            label,
+            style = NoopType.subhead,
+            color = Palette.textSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            value ?: "—",
+            style = NoopType.number(22f, weight = FontWeight.Bold),
+            color = if (value != null) Palette.textPrimary else Palette.textTertiary,
+            maxLines = 1,
+        )
+        if (value != null) Text(" $unit", style = NoopType.caption, color = Palette.textTertiary, maxLines = 1)
     }
 }
 
@@ -2374,10 +2406,10 @@ private fun ScoreHeroRow(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = Metrics.gap, vertical = Metrics.space18),
+            .padding(top = Metrics.space12),
     ) {
-        val ringGap = 14.dp
-        val ring = ((maxWidth - ringGap * 2) / 3.1f).coerceIn(76.dp, 112.dp)
+        val ringGap = 12.dp
+        val ring = ((maxWidth - ringGap * 2) / 3f).coerceIn(76.dp, 124.dp)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(ringGap, Alignment.CenterHorizontally),
@@ -2512,57 +2544,38 @@ private fun HeroRingColumn(
         } else {
             ring()
         }
-        Row(
+        // Name, then where the number came from. One tap target; both lines stay centred on the ring.
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(50))
-                .clickable { onInfo() }
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(onClickLabel = tr("How %@ is calculated").replace("%@", tr(domain.label))) { onInfo() }
                 .defaultMinSize(minHeight = 48.dp)
-                .padding(horizontal = 2.dp, vertical = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .padding(vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(1.dp),
         ) {
-            // #937 parity: an invisible LEADING twin of the trailing chevron. The word + chevron used to
-            // centre as ONE block, which sat the word visibly off the ring's axis (worst on short labels
-            // like REST). Balancing the row with a same-sized alpha-0 chevron re-centres the WORD itself
-            // under the ring while the real chevron stays on the trailing side. alpha(0f) keeps its layout
-            // slot, the clickable Row (the tap target) only ever grows, and the Row stays plain
-            // start-to-end content, no offset maths, so RTL mirrors identically (the icon is AutoMirrored
-            // anyway). Null description keeps it out of TalkBack: it is a spacer, not content.
-            Icon(
-                Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = Palette.textSecondary.copy(alpha = 0.6f),
-                modifier = Modifier
-                    .size(10.dp)
-                    .alpha(0f),
-            )
             Text(
                 tr(domain.label).uppercase(),
-                modifier = Modifier.weight(1f, fill = false),
-                style = NoopType.overline.copy(letterSpacing = 0.4.sp),
-                color = Palette.textSecondary,
+                style = NoopType.overline.copy(fontSize = 13.sp),
+                color = Palette.textPrimary,
                 maxLines = 1,
                 softWrap = false,
-                overflow = TextOverflow.Clip,
             )
-            Icon(
-                Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = tr("How %@ is calculated").replace("%@", tr(domain.label)),
-                tint = Palette.textSecondary.copy(alpha = 0.6f),
-                modifier = Modifier.size(10.dp),
-            )
-        }
-        // Show provenance only when the resolver identifies a real source. Never infer the source
-        // from the score's appearance or domain.
-        if (provenance != null) {
-            SourceBadge(
-                tr(provenance.label),
-                tint = provenanceLabelTint(provenance.rawSource, provenance.deviceId),
-                modifier = Modifier.semantics {
-                    contentDescription = tr("Source: %@").replace("%@", tr(provenance.label))
-                },
-            )
+            // Show provenance only when the resolver identifies a real source. Never infer the source
+            // from the score's appearance or domain.
+            if (provenance != null) {
+                Text(
+                    tr(provenance.label),
+                    style = NoopType.caption,
+                    color = Palette.textTertiary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics {
+                        contentDescription = tr("Source: %@").replace("%@", tr(provenance.label))
+                    },
+                )
+            }
         }
     }
 }
@@ -2592,7 +2605,7 @@ private fun HeroScoreVessel(
         animated = animated,
     ) {
         if (showsValue) {
-            val numberSp = (diameter.value * 0.34f).coerceIn(24f, 38f)
+            val numberSp = (diameter.value * 0.36f).coerceIn(26f, 44f)
             CountUpText(
                 value = value,
                 format = format,
@@ -2604,171 +2617,71 @@ private fun HeroScoreVessel(
 }
 
 /**
- * The plain-English Synthesis card, the Charge-tinted [InsightCard] read-out under the ring hero, with a
- * WHITE headline (the key iOS Design-Reset change, `statusColor: textPrimary`, not the recovery/charge
- * colour), carrying the greeting + an evidence-backed SOLID / CALIBRATING pill in its top-right. Mirrors
- * the iOS Synthesis InsightCard (which moved here when the big RecoveryRing hero that owned the pill went).
+ * The day in one sentence, directly under the rings, plus the readiness advice when there is enough
+ * history. The scores above already carry their own numbers and source, so no confidence badge repeats
+ * them here; calibration is the headline when that is the real state. Tap opens the full breakdown.
  */
 @Composable
 private fun SynthesisHeroCard(
     day: DailyMetric?,
     recoveryCalibration: Int?,
     carriedDay: DailyMetric? = null,
-    // S4: the day history (for the one-word readiness read), whether the Synthesis card is expanded, and the
-    // taps to toggle it / open the Charge breakdown (where the full Readiness card lives). Defaults keep old
-    // call sites compiling; the Today call site supplies them.
     days: List<DailyMetric> = emptyList(),
-    synthesisExpanded: Boolean = true,
-    onToggleSynthesis: () -> Unit = {},
     onOpenReadiness: () -> Unit = {},
 ) {
-    // The row the synthesis reads from: today's own when it carries recovery, else the carried-over last
-    // scored day (#543) so the card mirrors the carried Charge ring instead of blanking to "No Data". When
-    // carrying, the detail line gets a "Last night · <date>" provenance so the prior read isn't passed off
-    // as today's. today's own read wins the instant tonight is scored.
-    val readDay = carriedDay ?: day
-    val recovery = readDay?.recovery
-    // recoveryCalibrationNights is only non-null when today's merged row has no recovery score.
-    val synthesisIsCalibrating = recoveryCalibration != null
-    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-        // The greeting + any evidence-backed SOLID/CALIBRATING pill ride in their OWN header row ABOVE the
-        // card, not as a top-end overlay over it (#527). The old overlay sat over the card's "SYNTHESIS"
-        // overline + big status word and, on a narrow phone, collided with them, and squeezing the
-        // status into the leftover width force-broke a single word ("Calibrating" → "Calibrati/ng").
-        // A separate row CAN'T overlap, and the card keeps its FULL width so the status stays one line.
-        // Mirrors the iOS Synthesis header-row layout (TodayView heroSection).
+    // Today's own row when it carries recovery, else the carried-over last scored day (#543), stamped
+    // with its date so a prior read is never passed off as today's.
+    val calibrating = recoveryCalibration != null
+    val sentence = when {
+        calibrating -> tr("Learning your baseline, %lld of %lld nights.")
+            .replaceFirst("%lld", recoveryCalibration.toString())
+            .replaceFirst("%lld", Baselines.minNightsSeed.toString())
+        carriedDay != null -> synthesisDetail(carriedDay) + " ${carriedCaption(carriedDay.day)}."
+        else -> synthesisDetail(day)
+    }
+    val level = remember(days) {
+        if (days.isEmpty()) ReadinessEngine.Level.INSUFFICIENT
+        else ReadinessEngine.evaluate(days, today = logicalDayKeyNow()).level
+    }
+    val advice = if (calibrating) null else readinessAdvice(level)
+    NoopCard(
+        modifier = Modifier
+            .clip(RoundedCornerShape(Metrics.cardRadius))
+            .clickable(onClickLabel = tr("See your full readiness"), onClick = onOpenReadiness),
+        padding = Metrics.space16,
+    ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Metrics.space12),
         ) {
-            // The greeting yields/ellipsises first; the pill keeps its full width (#527).
-            Text(
-                greetingWord(),
-                style = NoopType.subhead,
-                color = Palette.textSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            Spacer(Modifier.weight(1f))
-            // S4 (#205): the one-word readiness read kept on the hero now the full Readiness card folded
-            // into the Charge-ring tap. Push / Maintain / Rest; hidden when there isn't enough history.
-            // Tapping it opens the Charge breakdown, where the full Readiness card now lives.
-            val readinessLevel = remember(days) {
-                if (days.isEmpty()) ReadinessEngine.Level.INSUFFICIENT
-                else ReadinessEngine.evaluate(days, today = logicalDayKeyNow()).level
-            }
-            if (!synthesisIsCalibrating) {
-                readinessWord(readinessLevel)?.let { word ->
-                    ReadinessHeroPill(word = word, level = readinessLevel, onTap = onOpenReadiness)
-                }
-            }
-            // SOLID requires today's own settled recovery. CALIBRATING requires actual valid HRV seed
-            // nights; otherwise a missing score has another cause and gets no calibration claim.
-            val todayRecovery = day?.recovery
-            val confidencePill = when {
-                todayRecovery != null -> tr("SOLID") to StrandTone.Accent
-                synthesisIsCalibrating -> tr("CALIBRATING") to StrandTone.Neutral
-                else -> null
-            }
-            confidencePill?.let { (title, tone) -> StatePill(title = title, tone = tone) }
-        }
-        // S4: the Synthesis card collapses to a one-liner that expands on tap. The headline (the status) is
-        // the SAME in both states, only the detail body and chrome fold, never the read (#506).
-        val status = if (synthesisIsCalibrating) tr("Calibrating") else synthesisWord(recovery)
-        val detail = if (synthesisIsCalibrating) {
-            tr("Learning your baseline, %lld of %lld nights.")
-                .replaceFirst("%lld", recoveryCalibration.toString())
-                .replaceFirst("%lld", Baselines.minNightsSeed.toString())
-        } else if (carriedDay != null) {
-            // Carried prior-day read, summarise that day + stamp it so it isn't passed off as today's.
-            synthesisDetail(carriedDay) + " ${carriedCaption(carriedDay.day)}."
-        } else {
-            synthesisDetail(readDay)
-        }
-        if (synthesisExpanded) {
-            val expandedInteraction = remember { MutableInteractionSource() }
-            Box(
-                modifier = Modifier
-                    .liquidPress(expandedInteraction)
-                    .clickable(
-                        interactionSource = expandedInteraction,
-                        indication = null,
-                        onClickLabel = "Collapse",
-                        onClick = onToggleSynthesis,
-                    ),
-            ) {
-                InsightCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    category = "Synthesis",
-                    status = status,
-                    detail = detail,
-                    // The SYNTHESIS headline reads WHITE (textPrimary), not the recovery/charge colour, the
-                    // key iOS Design-Reset change (TodayView.synthesisSection passes statusColor textPrimary).
-                    statusColor = Palette.textPrimary,
-                    // FLAT card to match iOS (no navy-bevel gradient / border): identity comes from the white
-                    // headline alone. tint = null routes to the neutral FLAT surfaceRaised + hairline path.
-                    tint = null,
-                )
-            }
-        } else {
-            // Collapsed: a one-liner with the SYNTHESIS overline, the status headline and a down-chevron.
-            val collapsedInteraction = remember { MutableInteractionSource() }
-            NoopCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .liquidPress(collapsedInteraction)
-                    .clickable(
-                        interactionSource = collapsedInteraction,
-                        indication = null,
-                        onClickLabel = "Expand for the full read",
-                        onClick = onToggleSynthesis,
-                    ),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(tr("SYNTHESIS"), style = NoopType.overline, color = Palette.textTertiary)
-                        Text(
-                            status,
-                            style = NoopType.headline,
-                            color = Palette.textPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(sentence, style = NoopType.headline, color = Palette.textPrimary)
+                if (advice != null) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Metrics.space8),
+                    ) {
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(readinessColor(level)))
+                        Text(advice, style = NoopType.subhead, color = Palette.textSecondary)
                     }
-                    Icon(
-                        Icons.Filled.KeyboardArrowDown,
-                        contentDescription = null,
-                        tint = Palette.textTertiary,
-                        modifier = Modifier.size(18.dp),
-                    )
                 }
             }
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = Palette.textTertiary,
+                modifier = Modifier.size(20.dp),
+            )
         }
     }
 }
 
-/**
- * S4 (#205): the one-word readiness pill on the hero (Push / Maintain / Rest). A small tinted capsule
- * matching the score-pill chrome, coloured by the readiness level; tapping opens the Charge breakdown sheet
- * where the full Readiness card lives. Mirrors the iOS readinessHeroPill.
- */
-@Composable
-private fun ReadinessHeroPill(word: String, level: ReadinessEngine.Level, onTap: () -> Unit) {
-    val tone = readinessColor(level)
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(tone.copy(alpha = 0.12f))
-            .border(1.dp, tone.copy(alpha = 0.32f), RoundedCornerShape(50))
-            .clickable(onClickLabel = "See your full readiness", onClick = onTap)
-            .padding(horizontal = 10.dp, vertical = 5.dp)
-            .semantics { contentDescription = "Readiness: $word" },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(word.uppercase(), style = NoopType.overline, color = tone)
-    }
+/** Readiness as advice. "Rest" alone read as the Rest score sitting right above it. */
+private fun readinessAdvice(level: ReadinessEngine.Level): String? = when (level) {
+    ReadinessEngine.Level.PRIMED -> tr("Good day to push")
+    ReadinessEngine.Level.BALANCED -> tr("Keep your usual effort")
+    ReadinessEngine.Level.STRAINED, ReadinessEngine.Level.RUNDOWN -> tr("Take it easy today")
+    ReadinessEngine.Level.INSUFFICIENT -> null
 }
 
 /** Honest overlay shown over the Charge ring when today's recovery is null: either the calibrating count
@@ -2853,33 +2766,24 @@ private fun YourCardsSection(
     onCustomise: () -> Unit,
 ) {
     Box(modifier = Modifier.fillMaxWidth().staggeredAppear(2)) {
-        Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-            // Header: "YOUR CARDS" overline + a right-aligned blue CUSTOMISE action (the WHOOP ✎ affordance).
+        Column(verticalArrangement = Arrangement.spacedBy(Metrics.space4)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(tr("My day"), style = NoopType.title2, color = Palette.textPrimary, modifier = Modifier.weight(1f))
-                QuickActionDisc(onClick = onQuickActions)
-                TextButton(
-                    onClick = onCustomise,
-                    colors = ButtonDefaults.textButtonColors(contentColor = Palette.accent),
-                    modifier = Modifier.semantics { contentDescription = tr("Customise your cards") },
-                ) {
+                IconButton(onClick = onCustomise) {
                     Icon(
                         Icons.Filled.Tune,
-                        contentDescription = null,
-                        modifier = Modifier.size(14.dp),
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        tr("CUSTOMISE"),
-                        style = NoopType.overline.copy(letterSpacing = 0.4.sp),
-                        color = Palette.accent,
+                        contentDescription = tr("Customise your cards"),
+                        tint = Palette.textSecondary,
+                        modifier = Modifier.size(20.dp),
                     )
                 }
+                QuickActionDisc(onClick = onQuickActions)
             }
             if (cards.isEmpty()) {
                 Text(tr("No measurements selected"), style = NoopType.footnote, color = Palette.textTertiary)
             }
-            cards.forEach { card ->
+            if (cards.isNotEmpty()) GroupedRows(cards.size, dividerInset = 50.dp) { index ->
+                val card = cards[index]
                 DashboardCardRow(
                     card = card,
                     value = dashboardCardValue(
@@ -2897,7 +2801,6 @@ private fun YourCardsSection(
                         hydrationTotalMl = hydrationTotalMl,
                         hydrationGoalMl = hydrationGoalMl,
                     ),
-                    tint = dashboardCardTint(card),
                     // #706/#684: every card now opens its OWN detail, matching iOS. The Stress card -> Stress;
                     // the overnight vitals (HRV / Resting HR / Respiratory / SpO₂ / Skin Temp) + Fitness age /
                     // Vitality / Steps / Calories -> each metric's focused trend (vital_detail/<key>, the iOS
@@ -2956,27 +2859,6 @@ private fun dashboardCardDestination(
         val key = dashboardCardMetricKey(card)
         if (key != null) ({ onOpenMetric(key) }) else ({})
     }
-}
-
-/** A dashboard card's semantic tint. Score cards use their domain color, while vital signs use
- *  distinct biometric hues. Warm yellow remains the main NOOP action accent. */
-private fun dashboardCardTint(card: DashboardCard): Color = when (card) {
-    // iOS `liquidCard`: stress → StrandPalette.accent (blue), not the Effort orange.
-    DashboardCard.STRESS -> Palette.accent
-    DashboardCard.FITNESS_AGE -> Palette.chargeColor
-    // iOS vitality → liquidPurple (#9b7bff).
-    DashboardCard.VITALITY -> LIQUID_PURPLE
-    // iOS hrv → metricCyan (this theme's metricPurple is a blue, cyan reads as the iOS HRV teal).
-    DashboardCard.HRV -> Palette.metricCyan
-    DashboardCard.RESTING_HR -> Palette.metricRose
-    DashboardCard.RESPIRATORY -> Palette.accent
-    DashboardCard.BLOOD_OXYGEN -> Palette.metricCyan
-    DashboardCard.SKIN_TEMP -> Palette.metricAmber
-    DashboardCard.SLEEP -> Palette.restColor
-    DashboardCard.STEPS -> Palette.metricCyan
-    DashboardCard.CALORIES -> Palette.metricAmber
-    DashboardCard.HYDRATION -> Palette.metricCyan
-    DashboardCard.COUPLED -> Palette.chargeColor
 }
 
 /**
@@ -3040,7 +2922,7 @@ private fun dashboardCardValue(
             // seed the 30-day RHR/HRV baseline StressScreen reads, the front card has no number to show. The
             // old `?: NO_DATA` rendered a bare dash that read like a broken card; show the honest calibrating
             // state instead, matching the owner's reply on #706 and the StressScreen empty/calibrating copy.
-            stress?.let { it.roundToInt().toString() } ?: NO_DATA
+            stress?.let { String.format(Locale.getDefault(), "%.1f", it) } ?: NO_DATA
         DashboardCard.FITNESS_AGE ->
             withUnit(fitnessAge?.let { it.roundToInt().toString() } ?: NO_DATA)
         DashboardCard.VITALITY ->
@@ -3059,96 +2941,38 @@ private fun dashboardCardValue(
     }
 }
 
-/**
- * One WHOOP "My Dashboard" metric row: a thin-line tinted icon tile, an UPPERCASE tracked label over a grey
- * baseline caption, the big white value + small unit, and a chevron, on the flat frosted card surface (no
- * glow), tokens only. Mirrors iOS pinnedCardRow. The whole row is the tap target: when [onClick] is set it
- * pushes that card's detail (the chevron is the hint), matching iOS (#706/#684).
- */
+/** One row of "My day": quiet glyph, name, value. The whole row opens that measure's own detail. */
 @Composable
 private fun DashboardCardRow(
     card: DashboardCard,
     value: String,
-    tint: Color,
     onClick: (() -> Unit)? = null,
 ) {
     // Real values are bright; unavailable values remain visibly secondary.
     val hasValue = value != NO_DATA
-    // iOS `cardLink` corner is 20 (a touch rounder than the app-wide 18dp card), with the SAME neutral
-    // surfaceRaised fill + plain hairline the frosted neutral surface already draws.
-    val rowShape = RoundedCornerShape(Metrics.cardRadius)
-    // liquidPress: the tappable card settles inward on press (the iOS LiquidPressStyle feel). The SAME
-    // interactionSource feeds the clickable and the press modifier, so it responds to the actual touch.
-    // It is applied OUTSIDE the frosted surface so the whole card (surface + content) scales/dims as one.
-    val interaction = remember { MutableInteractionSource() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .let { if (onClick != null) it.liquidPress(interaction) else it }
-            .clip(rowShape)
-            .frostedCardSurface(cornerRadius = Metrics.cardRadius)
-            .let {
-                if (onClick != null) {
-                    it.clickable(interactionSource = interaction, indication = null, onClick = onClick)
-                } else it
-            }
-            // iOS row padding: 14h / 11v (tighter than the old 13/11 icon-box row).
-            .padding(horizontal = 14.dp, vertical = 11.dp)
-            .semantics { contentDescription = "${tr(card.title)}: $value" },
+            .let { if (onClick != null) it.clickable(onClick = onClick) else it }
+            .heightIn(min = 56.dp)
+            .padding(horizontal = Metrics.space16, vertical = Metrics.space10)
+            .clearAndSetSemantics { contentDescription = "${tr(card.title)}: ${if (hasValue) value else tr(NO_DATA)}" },
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(Metrics.space14),
     ) {
-        // THE fix: a 30dp mini LIQUID VESSEL filled to this card's fraction, tinted its domain colour — the
-        // "small liquid circle per icon" iOS shows and Android was missing (a flat Material-icon square).
-        // Static (animated=false) so the many small gauges cost nothing per frame, matching iOS `cardLink`.
-        // WHOOP-style metric glyph: a quiet tonal tile, with a distinct icon and color per measure.
-        Box(
-            modifier = Modifier
-                .size(34.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(tint.copy(alpha = 0.16f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = card.icon,
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(19.dp),
-            )
-        }
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(1.dp),
-        ) {
-            // iOS: overline 11 / +1.0 tracking, textPrimary.
-            Text(
-                tr(card.title).uppercase(),
-                style = NoopType.overline.copy(fontSize = 11.sp, letterSpacing = 1.0.sp),
-                color = Palette.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                tr(card.subtitle),
-                style = NoopType.caption,
-                color = Palette.textTertiary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        // iOS value = number(17), textPrimary.
+        Icon(card.icon, contentDescription = null, tint = Palette.textSecondary, modifier = Modifier.size(20.dp))
+        Text(tr(card.title), style = NoopType.body, color = Palette.textPrimary, modifier = Modifier.weight(1f))
         Text(
-            value,
-            style = NoopType.number(17f),
+            if (hasValue) value else "—",
+            style = NoopType.number(20f, FontWeight.Bold),
             color = if (hasValue) Palette.textPrimary else Palette.textTertiary,
             maxLines = 1,
         )
-        // iOS chevron = 12.
         Icon(
             Icons.AutoMirrored.Filled.KeyboardArrowRight,
             contentDescription = null,
             tint = Palette.textTertiary,
-            modifier = Modifier.size(12.dp),
+            modifier = Modifier.size(18.dp),
         )
     }
 }
@@ -4171,7 +3995,7 @@ private fun MetricGrid(
                     ?: lastScoredCharge?.let { "${it.value.roundToInt()}" } ?: NO_DATA,
                 unit = if (d?.recovery != null || lastScoredCharge != null) "%" else "",
                 tint = v?.let { Palette.recoveryColor(it) } ?: Palette.chargeColor,
-                frac = v?.let { (it / 100.0).coerceIn(0.0, 1.0) },
+                spark = w.recovery,
             )
         },
         KeyMetric.EFFORT to run {
@@ -4181,15 +4005,15 @@ private fun MetricGrid(
                 value = strain?.let { UnitFormatter.effortDisplay(it, effortScale) } ?: NO_DATA,
                 unit = if (strain != null) "%" else "",
                 tint = strain?.let { Palette.effortTint(it / StrainScorer.maxStrain) } ?: Palette.effortColor,
-                frac = strain?.let { (it / 100.0).coerceIn(0.0, 1.0) },
+                spark = w.strain,
             )
         },
         KeyMetric.REST to KeyTileData(
             label = tr("Rest"),
             value = restScore?.let { "${it.roundToInt()}" } ?: NO_DATA,
             unit = if (restScore != null) "%" else "",
-            tint = restScore?.let { Palette.recoveryColor(it) } ?: Palette.restColor,
-            frac = restScore?.let { (it / 100.0).coerceIn(0.0, 1.0) },
+            tint = Palette.restColor,
+            spark = restSpark,
         ),
         KeyMetric.HRV to run {
             val v = d?.avgHrv ?: carriedDay?.avgHrv
@@ -4198,7 +4022,7 @@ private fun MetricGrid(
                 value = v?.let { "${it.roundToInt()}" } ?: NO_DATA,
                 unit = if (v != null) "ms" else "",
                 tint = Palette.metricCyan,
-                frac = v?.let { (it / 120.0).coerceIn(0.0, 1.0) },
+                spark = w.hrv,
             )
         },
         KeyMetric.RESTING_HR to run {
@@ -4208,7 +4032,7 @@ private fun MetricGrid(
                 value = v?.toString() ?: NO_DATA,
                 unit = if (v != null) "bpm" else "",
                 tint = Palette.metricRose,
-                frac = v?.let { (it / 100.0).coerceIn(0.0, 1.0) },
+                spark = w.rhr,
             )
         },
         KeyMetric.BLOOD_OXYGEN to run {
@@ -4218,7 +4042,7 @@ private fun MetricGrid(
                 value = v?.let { String.format(Locale.getDefault(), "%.0f", it) } ?: NO_DATA,
                 unit = if (v != null) "%" else "",
                 tint = Palette.metricCyan,
-                frac = v?.let { (it / 100.0).coerceIn(0.0, 1.0) },
+                spark = w.spo2,
             )
         },
         KeyMetric.RESPIRATORY to run {
@@ -4228,7 +4052,7 @@ private fun MetricGrid(
                 value = v?.let { String.format(Locale.getDefault(), "%.1f", it) } ?: NO_DATA,
                 unit = if (v != null) "rpm" else "",
                 tint = Palette.accent,
-                frac = v?.let { (it / 24.0).coerceIn(0.0, 1.0) },
+                spark = w.resp,
             )
         },
         KeyMetric.STEPS to run {
@@ -4240,7 +4064,6 @@ private fun MetricGrid(
                 value = steps?.let { intString(it.toDouble()) } ?: NO_DATA,
                 unit = "",
                 tint = Palette.metricCyan,
-                frac = steps?.let { (it / 10000.0).coerceIn(0.0, 1.0) },
             )
         },
         KeyMetric.WEIGHT to run {
@@ -4250,7 +4073,6 @@ private fun MetricGrid(
                 value = weight.value,
                 unit = "",
                 tint = Palette.accent,
-                frac = null,
             )
         },
         KeyMetric.CALORIES to KeyTileData(
@@ -4258,7 +4080,6 @@ private fun MetricGrid(
             value = d?.activeKcalEst?.let { intString(it) } ?: NO_DATA,
             unit = if (d?.activeKcalEst != null) "kcal" else "",
             tint = Palette.metricAmber,
-            frac = d?.activeKcalEst?.let { (it / 800.0).coerceIn(0.0, 1.0) },
         ),
     )
 
@@ -4269,14 +4090,16 @@ private fun MetricGrid(
     val hasOverflow = allTiles.size > METRICS_COLLAPSED_CAP
     val tiles = if (metricsExpanded || !hasOverflow) allTiles else allTiles.take(METRICS_COLLAPSED_CAP)
 
-    // iOS `keyMetricsSection` LazyVGrid: 3 columns, spacing 8. Build from rows so tile heights tile uniformly
-    // and a partial last row pads with empty weight so the columns stay aligned.
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        tiles.chunked(3).forEach { rowTiles ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                rowTiles.forEach { tile -> LiquidKeyTile(tile, modifier = Modifier.weight(1f)) }
-                repeat(3 - rowTiles.size) { Spacer(Modifier.weight(1f)) }
-            }
+    Column(verticalArrangement = Arrangement.spacedBy(Metrics.space4)) {
+        GroupedRows(tiles.size) { index ->
+            val tile = tiles[index]
+            MetricTrendRow(
+                label = tile.label,
+                value = if (tile.value == NO_DATA) "—" else tile.value,
+                unit = if (tile.value == NO_DATA) "" else tile.unit,
+                spark = tile.spark,
+                color = tile.tint,
+            )
         }
         // S5: the "Show all metrics" / "Show fewer" expander — a centered link like iOS. Toggles visibility
         // only, never WHICH tiles are enabled or their order (that stays the #251 editor's job).
@@ -4288,7 +4111,7 @@ private fun MetricGrid(
                 colors = ButtonDefaults.textButtonColors(contentColor = Palette.accent),
             ) {
                 Text(
-                    if (metricsExpanded) tr("Show fewer") else "Show all metrics ($hidden)",
+                    if (metricsExpanded) tr("Show fewer") else "${tr("Show all metrics")} ($hidden)",
                     style = NoopType.subhead,
                 )
                 Spacer(Modifier.width(4.dp))
@@ -4302,67 +4125,14 @@ private fun MetricGrid(
     }
 }
 
-/** One compact Key-Metrics tile's data: iOS `ktile`(label, value, unit, tint, frac). */
+/** One Key-Metrics row: today's value plus its trailing 14-day series (empty when none is stored). */
 private data class KeyTileData(
     val label: String,
     val value: String,
     val unit: String,
     val tint: Color,
-    val frac: Double?,
+    val spark: List<Double> = emptyList(),
 )
-
-/**
- * One iOS `ktile`: a compact 3-column tile — a 9sp / +1.2 overline label, the value (number 17) + small
- * unit (caption), and a thin 8dp [LiquidTube] fill bar tinted [KeyTileData.tint] to [KeyTileData.frac].
- * Flat surfaceRaised fill + a 16dp-corner hairline (iOS ktile background), padding 12h / 11v. Replaces the
- * old tall 2-column SparkStatTile. A No-Data value dims and the tube reads empty.
- */
-@Composable
-private fun LiquidKeyTile(data: KeyTileData, modifier: Modifier = Modifier) {
-    val hasValue = data.value != NO_DATA
-    val displayValue = if (hasValue) data.value else "—"
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .frostedCardSurface(cornerRadius = 16.dp)
-            .padding(horizontal = 12.dp, vertical = 11.dp)
-            .semantics {
-                contentDescription = "${data.label} ${if (hasValue) displayValue else tr(NO_DATA)} ${data.unit}".trim()
-            },
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Text(
-            data.label.uppercase(),
-            style = NoopType.overline.copy(fontSize = 9.sp, letterSpacing = 1.2.sp),
-            color = Palette.textTertiary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(
-                displayValue,
-                style = NoopType.number(17f),
-                color = if (hasValue) Palette.textPrimary else Palette.textTertiary,
-                maxLines = 1,
-            )
-            if (data.unit.isNotEmpty() && hasValue) {
-                Text(
-                    " ${data.unit}",
-                    style = NoopType.caption,
-                    color = Palette.textPrimary,
-                    maxLines = 1,
-                )
-            }
-        }
-        LiquidTube(
-            frac = data.frac ?: 0.0,
-            tint = data.tint,
-            height = 8.dp,
-            animated = false,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
-}
 
 // Workouts across every recorded + imported source over [from, to]. Recorded sessions live under
 // "my-whoop"; Apple Health and Health Connect imports are stored under their own device ids (since
@@ -4526,10 +4296,9 @@ private fun HeartRateTrendCard(
     // too-narrow rolling window (say 1h with no recent offload) is never a dead end — the user widens it
     // or steps back to Today, and the message says which window came up empty.
     if (chartLoading || chartError || winBuckets.size < 2) {
-        SectionHeader(tr("Heart Rate"), overline = selectedLabel)
+        SectionHeader(tr("Heart Rate"), modifier = Modifier.padding(top = Metrics.space12))
         NoopCard {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Overline(tr("Beats per minute"))
                 if (selectedDay == today) {
                     HrWindowPills(hrWindow) { hrWindowOrdinal = it.ordinal }
                 }
@@ -4545,8 +4314,8 @@ private fun HeartRateTrendCard(
                         else ->
                             tr("No heart rate has been recorded in this window yet.")
                     },
-                    style = NoopType.footnote,
-                    color = Palette.textTertiary,
+                    style = NoopType.subhead,
+                    color = Palette.textSecondary,
                 )
                 if (chartError) {
                     TextButton(onClick = { chartReload++ }) { Text(tr("Retry")) }
@@ -4582,7 +4351,7 @@ private fun HeartRateTrendCard(
     val visMax = visBpm.max().roundToInt()
     val visMin = visBpm.min().roundToInt()
 
-    SectionHeader(tr("Heart Rate"), overline = selectedLabel)
+    SectionHeader(tr("Heart Rate"), modifier = Modifier.padding(top = Metrics.space12))
     NoopCard {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // Header, mirrors the macOS ChartCard (title + subtitle, trailing read-out).
@@ -4603,7 +4372,7 @@ private fun HeartRateTrendCard(
                         color = Palette.textTertiary,
                     )
                 }
-                Text("$latest bpm", style = NoopType.chartValueLarge, color = Palette.restColor)
+                Text("$latest bpm", style = NoopType.chartValueLarge, color = Palette.effortColor)
             }
             // The current-day selector offers a rolling last-N-hours window and a calendar-day view.
             if (selectedDay == today) {
@@ -5106,28 +4875,37 @@ data class TodayFooterState(
 private fun TodayWorkoutsSection(workouts: List<WorkoutRow>) {
     if (workouts.isEmpty()) return
 
-    SectionHeader(tr("Last Workouts"), overline = tr("Activity"), trailing = tr("14 days"))
-    Column(verticalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-        workouts.take(4).chunked(2).forEach { rowWorkouts ->
-            Row(horizontalArrangement = Arrangement.spacedBy(Metrics.gap)) {
-                rowWorkouts.forEach { workout ->
-                    StatTile(
-                        modifier = Modifier.weight(1f),
-                        label = tr(WorkoutEditing.displaySport(workout.sport)),
-                        value = workoutDuration(workout),
-                        caption = workoutCaption(workout),
-                        accent = workout.strain?.let { Palette.effortTint(it / StrainScorer.maxStrain) } ?: Palette.textPrimary,
-                        delta = workout.energyKcal?.let { "${it.roundToInt()} kcal" },
-                        deltaColor = Palette.metricAmber,
-                        // Keep the duration value readable beside the kcal chip on narrow phones, the
-                        // chip yields width instead of starving the value down to "4…"/"2…" (#332).
-                        compactDelta = true,
-                    )
+    val recent = workouts.take(4)
+    SectionHeader(tr("Last Workouts"), modifier = Modifier.padding(top = Metrics.space12))
+    GroupedRows(recent.size) { index ->
+        val workout = recent[index]
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 60.dp)
+                .padding(horizontal = Metrics.space16, vertical = Metrics.space10)
+                .semantics(mergeDescendants = true) {},
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Metrics.space12),
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(workoutSportLabel(workout.sport), style = NoopType.body, color = Palette.textPrimary)
+                Text(workoutCaption(workout), style = NoopType.caption, color = Palette.textTertiary)
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(workoutDuration(workout), style = NoopType.number(20f, FontWeight.Bold), color = Palette.textPrimary)
+                workout.energyKcal?.let {
+                    Text("${it.roundToInt()} kcal", style = NoopType.captionNumber, color = Palette.textTertiary)
                 }
-                if (rowWorkouts.size == 1) Spacer(Modifier.weight(1f))
             }
         }
     }
+}
+
+/** "Running" is also the status word of a live interval ("En cours"), so the sport uses its own key. */
+private fun workoutSportLabel(sport: String): String {
+    val name = WorkoutEditing.displaySport(sport)
+    return if (name.equals("Running", ignoreCase = true)) tr("Running workout") else tr(name)
 }
 
 @Composable
@@ -5140,7 +4918,7 @@ private fun TodaySourcesSection(
     expanded: Boolean = true,
     onToggle: () -> Unit = {},
 ) {
-    SectionHeader(tr("Data Sources"), overline = tr("Provenance"))
+    SectionHeader(tr("Data Sources"), modifier = Modifier.padding(top = Metrics.space12))
     val whoopPresent = (footer.whoopDays ?: 0) > 0 || strapBatteryPct != null
     val applePresent = (footer.appleDays ?: 0) > 0 || (footer.appleWorkouts ?: 0) > 0
     val hcPresent = (footer.hcDays ?: 0) > 0 || (footer.hcWorkouts ?: 0) > 0
@@ -5771,7 +5549,7 @@ private const val NO_DATA = "No Data"
 /** The dashboard-card placeholder for a baseline-relative metric (Stress) that is still seeding its window,  *  an honest "building your baseline" state rather than a bare dash (#706/#684). Rendered dimmed like NO_DATA. */
 
 private val workoutDateFmt: DateTimeFormatter =
-    DateTimeFormatter.ofPattern("d MMM", Locale.US).withZone(ZoneId.systemDefault())
+    DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()).withZone(ZoneId.systemDefault())
 private val workoutTimeFmt: DateTimeFormatter =
     // Respect the device's 12-/24-hour locale (#337): "7:10 AM" where 12-hour is preferred, "19:10"
     // where 24-hour is, instead of forcing 24-hour on everyone.
