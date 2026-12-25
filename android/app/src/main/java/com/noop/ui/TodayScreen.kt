@@ -3563,7 +3563,7 @@ internal data class LastCharge(val value: Double, val caption: String)
  *  the key and falls back to the raw key so the caption is never empty. Mirrors iOS lastChargeDateFmt. */
 internal fun lastChargeDateLabel(dayKey: String): String =
     runCatching {
-        LocalDate.parse(dayKey).format(DateTimeFormatter.ofPattern("d MMM", Locale.US))
+        LocalDate.parse(dayKey).format(DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()))
     }.getOrDefault(dayKey)
 
 /** Carry-over recency cap (#779): the "Last night" framing only holds when the carried scored day is
@@ -4002,7 +4002,11 @@ private fun MetricGrid(
             val strain = resolveTodayEffort(liveTodayStrain, d?.strain)
             KeyTileData(
                 label = tr("Strain"),
-                value = strain?.let { UnitFormatter.effortDisplay(it, effortScale) } ?: NO_DATA,
+                value = strain?.let {
+                    // Same precision as the Effort ring above: whole numbers on 0-100, one decimal on 0-21.
+                    val v = UnitFormatter.effortValue(it, effortScale)
+                    if (effortScale == EffortScale.WHOOP) String.format(Locale.getDefault(), "%.1f", v) else v.toInt().toString()
+                } ?: NO_DATA,
                 unit = if (strain != null) "%" else "",
                 tint = strain?.let { Palette.effortTint(it / StrainScorer.maxStrain) } ?: Palette.effortColor,
                 spark = w.strain,
@@ -4918,7 +4922,7 @@ private fun TodaySourcesSection(
     expanded: Boolean = true,
     onToggle: () -> Unit = {},
 ) {
-    SectionHeader(tr("Data Sources"), modifier = Modifier.padding(top = Metrics.space12))
+    SectionHeader(tr("Data Sources"), modifier = Modifier.padding(top = Metrics.space12, bottom = Metrics.space8))
     val whoopPresent = (footer.whoopDays ?: 0) > 0 || strapBatteryPct != null
     val applePresent = (footer.appleDays ?: 0) > 0 || (footer.appleWorkouts ?: 0) > 0
     val hcPresent = (footer.hcDays ?: 0) > 0 || (footer.hcWorkouts ?: 0) > 0

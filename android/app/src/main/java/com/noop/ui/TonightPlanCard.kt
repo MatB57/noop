@@ -1,5 +1,15 @@
 package com.noop.ui
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import android.app.AlarmManager
 import android.app.TimePickerDialog
 import android.content.BroadcastReceiver
@@ -159,8 +169,12 @@ internal fun TonightPlanCard(vm: AppViewModel, onManageWake: () -> Unit) {
 
     NoopCard(tint = Palette.restColor) {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            SectionHeader(tr("Tonight's plan"), overline = tr("Sleep"), trailing = tr("Suggested"))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().selectableGroup()) {
+            SectionHeader(tr("Tonight's plan"))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                    .background(Palette.surfaceInset.copy(alpha = 0.45f)).padding(4.dp).selectableGroup(),
+            ) {
                 TonightGoalChip(
                     title = tr("Reach my need"), selected = !improveSleep,
                     modifier = Modifier.weight(1f), onClick = { vm.setSleepPlanImproveSleep(false) },
@@ -179,8 +193,8 @@ internal fun TonightPlanCard(vm: AppViewModel, onManageWake: () -> Unit) {
                 else -> "Edit wake target"
             })
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.Top,
             ) {
                 if (shownBedtime != null) {
@@ -189,7 +203,7 @@ internal fun TonightPlanCard(vm: AppViewModel, onManageWake: () -> Unit) {
                         time = formatClock(shownBedtime.hour * 60 + shownBedtime.minute),
                         date = shownBedtime.format(dateFormat),
                         editLabel = editBedtimeLabel,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
                     ) {
                         TimePickerDialog(context, { _, h, m ->
                             if (vm.currentSleepPlanWake() == wake && vm.sleepPlanImproveSleep.value == improveSleep) {
@@ -208,8 +222,7 @@ internal fun TonightPlanCard(vm: AppViewModel, onManageWake: () -> Unit) {
                     time = formatClock(scheduledWake),
                     date = wake.date.format(dateFormat),
                     editLabel = editWakeLabel,
-                    modifier = Modifier.weight(1f),
-                    alignEnd = shownBedtime != null,
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
                 ) {
                     TimePickerDialog(context, { _, h, m ->
                         val picked = h * 60 + m
@@ -246,27 +259,23 @@ internal fun TonightPlanCard(vm: AppViewModel, onManageWake: () -> Unit) {
                     }.show()
                 }
             }
-            if (suggestedBedtime != null && personalBedtime == null) {
-                Text(
-                    tr(when {
-                        phoneWindowInProgress -> "The phone alarm window is active. It could wake you at any point before its deadline; bedtime uses now as a conservative boundary."
-                        usePhoneWake && phoneWakeStart != null -> "Suggested bedtime uses the start of the phone alarm window."
-                        usePhoneWake -> "Suggested bedtime uses the enabled phone alarm target."
-                        strapSlot != null -> "Suggested bedtime uses the earliest bracelet alarm target."
-                        else -> "Suggested bedtime uses the plan wake target."
-                    }),
-                    style = NoopType.footnote,
-                    color = Palette.textTertiary,
-                )
+            val bedtimeBasis = if (suggestedBedtime != null && personalBedtime == null) tr(when {
+                    phoneWindowInProgress -> "The phone alarm window is active. It could wake you at any point before its deadline; bedtime uses now as a conservative boundary."
+                    usePhoneWake && phoneWakeStart != null -> "Suggested bedtime uses the start of the phone alarm window."
+                    usePhoneWake -> "Suggested bedtime uses the enabled phone alarm target."
+                    strapSlot != null -> "Suggested bedtime uses the earliest bracelet alarm target."
+                    else -> "Suggested bedtime uses the plan wake target."
+                }) else null
+            val needBasis = when {
+                importedNeedMinutes != null -> tr("Based on your recorded sleep need. This is a suggestion, not a guarantee.")
+                else -> tr("Sleep need unavailable. Import a recorded sleep need to see a bedtime suggestion.")
             }
             Text(
-                text = when {
-                    importedNeedMinutes != null -> tr("Based on your recorded sleep need. This is a suggestion, not a guarantee.")
-                    else -> tr("Sleep need unavailable. Import a recorded sleep need to see a bedtime suggestion.")
-                },
-                style = NoopType.footnote,
+                listOfNotNull(bedtimeBasis, needBasis).joinToString(" "),
+                style = NoopType.caption,
                 color = Palette.textTertiary,
             )
+            HorizontalDivider(color = Palette.hairline)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -321,17 +330,16 @@ internal fun TonightPlanCard(vm: AppViewModel, onManageWake: () -> Unit) {
             if ((strapAlarmEnabled || wakeBuzzEnabled) && (!phoneAlarmEnabled || !canScheduleExact)) {
                 Text(tr("Keep a backup phone alarm."), style = NoopType.footnote, color = Palette.textTertiary)
             }
+            HorizontalDivider(color = Palette.hairline)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
                     .clickable(role = Role.Button, onClickLabel = tr("Set wake time and alarm"), onClick = onManageWake)
-                    .background(Palette.surfaceRaised)
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .heightIn(min = 48.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(tr("Set wake time and alarm"), style = NoopType.body, color = Palette.textPrimary)
                     Text(
                         String.format(locale, tr("Saved phone wake target: %1\$s"), formatClock(wakeMinutes)),
@@ -357,7 +365,12 @@ internal fun TonightPlanCard(vm: AppViewModel, onManageWake: () -> Unit) {
                         Text(tr("No upcoming phone alarm window is recorded."), style = NoopType.caption, color = Palette.textTertiary)
                     }
                 }
-                Text("›", style = NoopType.number(24f, FontWeight.Medium), color = Palette.accent)
+                Icon(
+                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = Palette.textTertiary,
+                    modifier = Modifier.size(20.dp),
+                )
             }
             if (liveState.whoop5Detected && !experimentalOn && (strapAlarmEnabled || wakeBuzzEnabled)) {
                 Text(
@@ -398,14 +411,18 @@ internal fun WeeklySleepPlanCard(vm: AppViewModel) {
 
     NoopCard(padding = 20.dp, tint = Palette.restColor) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            SectionHeader(tr("Weekly sleep plan"), overline = tr("Sleep"), trailing = tr("Suggested"))
+            SectionHeader(tr("Weekly sleep plan"))
             Text(
                 tr("This previews your saved strap schedule. Tonight's plan can use an earlier active phone or bracelet alarm. Bedtimes are suggestions only; NOOP does not schedule a bedtime alarm.") +
                     " " + tr("Adjust days and times in the card above."),
                 style = NoopType.footnote,
                 color = Palette.textTertiary,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().selectableGroup()) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                    .background(Palette.surfaceInset.copy(alpha = 0.45f)).padding(4.dp).selectableGroup(),
+            ) {
                 TonightGoalChip(
                     title = tr("Reach my need"), selected = !improveSleep,
                     modifier = Modifier.weight(1f), onClick = { vm.setSleepPlanImproveSleep(false) },
@@ -473,8 +490,8 @@ private fun ImproveSleepExplanation() {
 private fun TonightGoalChip(title: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     androidx.compose.foundation.layout.Box(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) Palette.accent.copy(alpha = 0.18f) else Palette.surfaceRaised)
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (selected) Palette.hairlineStrong else Color.Transparent)
             .heightIn(min = 48.dp)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -483,13 +500,14 @@ private fun TonightGoalChip(title: String, selected: Boolean, modifier: Modifier
             title,
             Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
             style = NoopType.caption,
-            color = if (selected) Palette.accent else Palette.textSecondary,
+            color = if (selected) Palette.textPrimary else Palette.textSecondary,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             textAlign = TextAlign.Center,
         )
     }
 }
 
+/** An editable time: the pencil and the filled control say it can be changed, without a separate link. */
 @Composable
 private fun TonightTime(
     label: String,
@@ -497,21 +515,28 @@ private fun TonightTime(
     date: String,
     editLabel: String,
     modifier: Modifier = Modifier,
-    alignEnd: Boolean = false,
     onClick: () -> Unit,
 ) {
-    val textAlign = if (alignEnd) TextAlign.End else TextAlign.Start
     Column(
-        horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start,
         modifier = modifier
-            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(Palette.surfaceInset.copy(alpha = 0.45f))
             .clickable(role = Role.Button, onClickLabel = editLabel, onClick = onClick)
-            .padding(vertical = 2.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Text(label, style = NoopType.caption, color = Palette.textTertiary, textAlign = textAlign)
-        Text(time, style = NoopType.number(30f, FontWeight.Bold), color = Palette.textPrimary)
-        Text(date, style = NoopType.caption, color = Palette.textTertiary, textAlign = textAlign)
-        Text(tr("Edit"), style = NoopType.caption, color = Palette.accent, textAlign = textAlign)
+        Text(label, style = NoopType.caption, color = Palette.textSecondary)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                time,
+                style = NoopType.number(30f, FontWeight.Bold),
+                color = Palette.textPrimary,
+                maxLines = 1,
+                modifier = Modifier.weight(1f),
+            )
+            Icon(Icons.Filled.Edit, contentDescription = null, tint = Palette.accent, modifier = Modifier.size(18.dp))
+        }
+        Text(date, style = NoopType.caption, color = Palette.textTertiary)
     }
 }
 
